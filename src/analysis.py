@@ -237,6 +237,11 @@ if __name__ == "__main__":
     seeds = list(range(a.start_seed, a.start_seed + a.seeds))
     runs = load_runs(a.dataset, a.classifier, a.pop, a.gen, seeds)
     print(f"loaded {len(runs)} runs for {a.dataset}/{a.classifier}")
+    if not runs:
+        print(f"\nNo runs found for {a.dataset}/{a.classifier}. First run:\n"
+              f"  python -m experiments.run_compas {a.dataset} {a.classifier} "
+              f"--pop {a.pop} --gen {a.gen} --seeds {a.seeds}")
+        raise SystemExit(1)
 
     print("\n========== TABLE 3 : marginal validity on test ==========")
     _, vt = validity_table(a.dataset, a.classifier, runs)
