@@ -176,6 +176,23 @@ def run_nsga2(classifier: str, dataset: str, seed: int = 42,
 
 
 # ---------------------------------------------------------------------------
+# Loading saved runs robustly
+# ---------------------------------------------------------------------------
+def load_result(path) -> RunResult:
+    """Load a pickled RunResult, even if it was created by `python -m src.moo`."""
+    import io
+    import pickle
+
+    class _Unpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            if module == "__main__" and name == "RunResult":
+                return RunResult
+            return super().find_class(module, name)
+
+    with open(path, "rb") as fh:
+        return _Unpickler(io.BytesIO(fh.read())).load()
+
+# ---------------------------------------------------------------------------
 # CLI:  python -m src.moo compas logit --pop 20 --gen 20 --seed 1
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
