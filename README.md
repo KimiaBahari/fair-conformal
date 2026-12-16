@@ -103,7 +103,7 @@ Runs are pickled to `results/` and skipped if already present (resumable).
 
 ---
 
-## Main results (pop=20, gen=15, α=0.10)
+## Main results (pop=20, gen=15, α=0.10; 10 seeds where full, see counts)
 
 **Marginal validity (paper Table 3 style, test set):**
 
@@ -121,15 +121,18 @@ e.g. Adult/logit (10 seeds): `f1` 1.864 → 1.882 while `f2` drops
 significantly different from **both** baselines (Friedman + Nemenyi, p<0.05,
 same pattern as the bold cells of the paper's Table 4).
 
-**Hypervolume (2×4 experiment, validation):**
+**Hypervolume (2×4 experiment, validation, mean over seeds):**
 
 | dataset | logit hinge | logit APS | tree hinge | tree APS | gb hinge | gb APS |
 |---|---|---|---|---|---|---|
-| COMPAS | 0.763 | 0.692 | 0.935 | 0.761 | **1.026** | 0.857 |
-| Adult | 0.664 | 0.584 | 0.991 | 0.928 | 0.705 | **0.998** |
+| COMPAS | 0.739 | 0.696 | 0.925 | 0.763 | **1.026** | 0.857 |
+| Adult | 0.733 | 0.657 | 0.993 | 0.934 | 0.859 | **0.998** |
 
-- COMPAS, hinge: Friedman p = 0.015 → **gradient boosting best**
-- Adult, APS: Friedman p = 0.050 → gb best
+Seed counts per cell: hinge logit/tree = 10 (COMPAS, Adult); gb hinge = 5 (COMPAS) / 3 (Adult);
+APS = 5 (COMPAS) / 3–5 (Adult). Higher HV = better front.
+
+- Friedman across classifiers: COMPAS (hinge) p ≈ 0.015 → **gradient boosting
+  best**; Adult (APS) p ≈ 0.05 → gb best.
 - APS vs hinge (Wilcoxon, paired on seed): no significant difference;
   in most cells hinge has higher HV (APS produces slightly larger sets,
   as expected from an adaptive score).
