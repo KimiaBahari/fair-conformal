@@ -41,6 +41,16 @@ def space_spec(classifier: str, n_train: int, caps: dict):
             ("min_samples_split", "int", 2, max(2, int(0.1 * n_train))),
             ("max_leaf_nodes", "int", 2, max(2, caps["leaves"])),
         ]
+    if classifier == "gb":
+        # our extension: gradient boosting (histogram-based, fast on big data)
+        return [
+            ("learning_rate", "log", 0.01, 0.5),
+            ("max_iter", "int", 20, 300),
+            ("max_leaf_nodes", "int", 4, 64),
+            ("max_depth", "int", 2, 12),
+            ("min_samples_leaf", "int", 10, 200),
+            ("l2_regularization", "lin", 0.0, 10.0),
+        ]
     if classifier == "rf":
         return [
             ("n_estimators", "int", 10, 300),
@@ -55,7 +65,7 @@ def space_spec(classifier: str, n_train: int, caps: dict):
 
 
 def n_genes(classifier: str) -> int:
-    return {"logit": 4, "tree": 4, "rf": 7}[classifier]
+    return {"logit": 4, "tree": 4, "rf": 7, "gb": 6}[classifier]
 
 
 # ---------------------------------------------------------------------------
@@ -126,6 +136,14 @@ def make_model(classifier: str, hp: dict, seed: int = 42):
             min_samples_split=hp["min_samples_split"],
             max_leaf_nodes=hp["max_leaf_nodes"], random_state=seed)
 
+    if classifier == "gb":
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        return HistGradientBoostingClassifier(
+            learning_rate=hp["learning_rate"], max_iter=int(hp["max_iter"]),
+            max_leaf_nodes=int(hp["max_leaf_nodes"]), max_depth=int(hp["max_depth"]),
+            min_samples_leaf=int(hp["min_samples_leaf"]),
+            l2_regularization=hp["l2_regularization"], random_state=seed)
+
     if classifier == "rf":
         return RandomForestClassifier(
             n_estimators=int(hp["n_estimators"]),
@@ -167,7 +185,7 @@ if __name__ == "__main__":
     print("tree caps (compas):", caps)
 
     rng = np.random.default_rng(0)
-    for clf in ("logit", "tree", "rf"):
+    for clf in ("logit", "tree", "rf", "gb"):
         d = n_genes(clf)
         print(f"\n=== {clf} ({d} genes) — space on compas (n_train={len(yp)}) ===")
         for (nm, kind, lo, hi) in space_spec(clf, len(yp), caps):

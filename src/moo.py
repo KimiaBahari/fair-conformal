@@ -213,7 +213,7 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser()
     ap.add_argument("dataset", choices=["adult", "compas", "diabetes"])
-    ap.add_argument("classifier", choices=["logit", "tree", "rf"])
+    ap.add_argument("classifier", choices=["logit", "tree", "rf", "gb"])
     ap.add_argument("--pop", type=int, default=20)
     ap.add_argument("--gen", type=int, default=20)
     ap.add_argument("--seed", type=int, default=1)

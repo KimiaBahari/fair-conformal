@@ -26,8 +26,8 @@ import matplotlib.pyplot as plt
 
 from src.moo import load_result
 
-COLORS = {"logit": "#1f77b4", "tree": "#2ca02c", "rf": "#d62728"}
-LABELS = {"logit": "Logit", "tree": "Decision tree", "rf": "Random forest"}
+COLORS = {"logit": "#1f77b4", "tree": "#2ca02c", "rf": "#d62728", "gb": "#ff7f0e"}
+LABELS = {"logit": "Logit", "tree": "Decision tree", "rf": "Random forest", "gb": "Gradient boosting"}
 FIG_DIR = Path("results") / "figs"
 
 
@@ -123,7 +123,7 @@ def main():
     FIG_DIR.mkdir(parents=True, exist_ok=True)
 
     runs_by_clf = {}
-    for clf in ("logit", "tree", "rf"):
+    for clf in ("logit", "tree", "rf", "gb"):
         runs = collect(a.dataset, clf, a.pop, a.gen, seeds)
         runs_by_clf[clf] = runs
         if not runs:

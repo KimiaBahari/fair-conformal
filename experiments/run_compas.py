@@ -42,7 +42,7 @@ def _one(classifier, dataset, seed, pop, gen, alpha, score="hinge"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dataset", choices=["adult", "compas", "diabetes"])
-    ap.add_argument("classifier", choices=["logit", "tree", "rf"])
+    ap.add_argument("classifier", choices=["logit", "tree", "rf", "gb"])
     ap.add_argument("--pop", type=int, default=20)
     ap.add_argument("--gen", type=int, default=15)
     ap.add_argument("--seeds", type=int, default=5)
