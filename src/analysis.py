@@ -21,8 +21,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.conformal import (standard_cp, mondrian_cp, label_scores, hinge_scores,
-                           conformal_quantile, set_size, fairness_gap, coverage)
+from src.conformal import (standard_cp, mondrian_cp, aps_cp, label_scores,
+                           hinge_scores, conformal_quantile, set_size,
+                           fairness_gap, coverage)
 from src.data import load, split_indices
 from src.moo import load_result
 from src.models import decode, make_model, fit_model, tree_caps
@@ -33,18 +34,22 @@ PERCS = [("min", 0.0), ("Q1", 0.25), ("Q2", 0.5), ("Q3", 0.75), ("max", 1.0)]
 # ---------------------------------------------------------------------------
 # Re-evaluate one Pareto solution on test (refit with the same seed)
 # ---------------------------------------------------------------------------
-def _solution_test_metrics(gene, classifier, data, caps, n_train, alpha):
+def _solution_test_metrics(gene, classifier, data, caps, n_train, alpha,
+                           score="hinge"):
     hp = decode(classifier, gene, n_train, caps)
     model = fit_model(make_model(classifier, hp), data["X_prop"], data["y_prop"])
     proba_cal = model.predict_proba(data["X_cal"])
     proba_test = model.predict_proba(data["X_test"])
-    sets = standard_cp(proba_cal, data["y_cal"], proba_test, alpha)
+    if score == "aps":
+        sets = aps_cp(proba_cal, data["y_cal"], proba_test, alpha, seed=7)
+    else:
+        sets = standard_cp(proba_cal, data["y_cal"], proba_test, alpha)
     return (set_size(sets),
             fairness_gap(sets, data["y_test"], data["a_test"], data["priv"]),
             coverage(sets, data["y_test"]))
 
 
-def run_front_test(dataset: str, rr, alpha: float = 0.10):
+def run_front_test(dataset: str, rr, alpha: float = 0.10, score: str = "hinge"):
     """Return (f1_test, f2_test, coverage_test) arrays for one NSGA-II run."""
     ds = load(dataset)
     sp = split_indices(ds.y, ds.a, seed=rr.seed)
@@ -57,7 +62,7 @@ def run_front_test(dataset: str, rr, alpha: float = 0.10):
     n_train = len(data["y_prop"])
     f1, f2, cov = [], [], []
     for g in rr.X:
-        a_, b_, c_ = _solution_test_metrics(g, rr.classifier, data, caps, n_train, alpha)
+        a_, b_, c_ = _solution_test_metrics(g, rr.classifier, data, caps, n_train, alpha, score)
         f1.append(a_); f2.append(b_); cov.append(c_)
     return np.array(f1), np.array(f2), np.array(cov)
 
@@ -78,10 +83,12 @@ def front_percentiles(f1: np.ndarray, f2: np.ndarray) -> dict:
 # ---------------------------------------------------------------------------
 # Collect runs
 # ---------------------------------------------------------------------------
-def load_runs(dataset: str, classifier: str, pop: int, gen: int, seeds):
+def load_runs(dataset: str, classifier: str, pop: int, gen: int, seeds,
+              score: str = "hinge"):
     runs = []
+    tag = "" if score == "hinge" else f"_{score}"
     for s in seeds:
-        fn = Path("results") / f"{dataset}_{classifier}_seed{s}_pop{pop}_gen{gen}.pkl"
+        fn = Path("results") / f"{dataset}_{classifier}{tag}_seed{s}_pop{pop}_gen{gen}.pkl"
         if fn.exists():
             runs.append(load_result(fn))
         else:
@@ -92,12 +99,12 @@ def load_runs(dataset: str, classifier: str, pop: int, gen: int, seeds):
 # ---------------------------------------------------------------------------
 # Tables
 # ---------------------------------------------------------------------------
-def percentile_table(dataset, classifier, runs, alpha=0.10):
+def percentile_table(dataset, classifier, runs, alpha=0.10, score="hinge"):
     """Rows: percentile; columns: f1/f2 for val + test. Values: mean (std) over seeds."""
     rows = []
     for rr in runs:
         pv = front_percentiles(rr.F[:, 0], rr.F[:, 1])
-        f1t, f2t, _ = run_front_test(dataset, rr, alpha)
+        f1t, f2t, _ = run_front_test(dataset, rr, alpha, score)
         pt = front_percentiles(f1t, f2t)
         for name, _ in PERCS:
             rows.append(dict(seed=rr.seed, row=name,
@@ -195,7 +202,7 @@ def significancance_table(dataset, classifier, runs, base_df, alpha=0.10):
 # ---------------------------------------------------------------------------
 # Table 3: marginal validity at several alphas
 # ---------------------------------------------------------------------------
-def validity_table(dataset, classifier, runs, alphas=(0.05, 0.10, 0.20)):
+def validity_table(dataset, classifier, runs, alphas=(0.05, 0.10, 0.20), score="hinge"):
     from src.conformal import standard_cp
     ds = load(dataset)
     rows = []
@@ -212,7 +219,10 @@ def validity_table(dataset, classifier, runs, alphas=(0.05, 0.10, 0.20)):
             model = fit_model(make_model(classifier, hp), data["X_prop"], data["y_prop"])
             pc, pt = model.predict_proba(data["X_cal"]), model.predict_proba(data["X_test"])
             for alpha in alphas:
-                sets = standard_cp(pc, data["y_cal"], pt, alpha)
+                if score == "aps":
+                    sets = aps_cp(pc, data["y_cal"], pt, alpha, seed=7)
+                else:
+                    sets = standard_cp(pc, data["y_cal"], pt, alpha)
                 rows.append(dict(seed=rr.seed, alpha=alpha,
                                  coverage=coverage(sets, data["y_test"])))
     df = pd.DataFrame(rows)
@@ -232,23 +242,24 @@ if __name__ == "__main__":
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--start-seed", type=int, default=1)
     ap.add_argument("--alpha", type=float, default=0.10)
+    ap.add_argument("--score", choices=["hinge", "aps"], default="hinge")
     a = ap.parse_args()
 
     seeds = list(range(a.start_seed, a.start_seed + a.seeds))
-    runs = load_runs(a.dataset, a.classifier, a.pop, a.gen, seeds)
+    runs = load_runs(a.dataset, a.classifier, a.pop, a.gen, seeds, a.score)
     print(f"loaded {len(runs)} runs for {a.dataset}/{a.classifier}")
     if not runs:
-        print(f"\nNo runs found for {a.dataset}/{a.classifier}. First run:\n"
+        print(f"\nNo runs found for {a.dataset}/{a.classifier} (score={a.score}). First run:\n"
               f"  python -m experiments.run_compas {a.dataset} {a.classifier} "
-              f"--pop {a.pop} --gen {a.gen} --seeds {a.seeds}")
+              f"--pop {a.pop} --gen {a.gen} --seeds {a.seeds} --score {a.score}")
         raise SystemExit(1)
 
     print("\n========== TABLE 3 : marginal validity on test ==========")
-    _, vt = validity_table(a.dataset, a.classifier, runs)
+    _, vt = validity_table(a.dataset, a.classifier, runs, score=a.score)
     print(vt.to_string())
 
     print("\n========== TABLES 4-7 : percentile summary (mean (std) over seeds) ==========")
-    dfp, agg = percentile_table(a.dataset, a.classifier, runs, alpha=a.alpha)
+    dfp, agg = percentile_table(a.dataset, a.classifier, runs, alpha=a.alpha, score=a.score)
     print(agg.to_string())
 
     print("\n--- per-seed records ---")

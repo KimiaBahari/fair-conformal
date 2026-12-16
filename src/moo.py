@@ -31,7 +31,7 @@ from pymoo.operators.mutation.pm import PM
 from pymoo.optimize import minimize
 from pymoo.termination.max_gen import MaximumGenerationTermination
 
-from src.conformal import (standard_cp, set_size, fairness_gap, coverage)
+from src.conformal import (standard_cp, aps_cp, set_size, fairness_gap, coverage)
 from src.data import load, split_indices
 from src.models import (decode, fit_model, make_model, n_genes, space_spec,
                         tree_caps)
@@ -41,11 +41,13 @@ from src.models import (decode, fit_model, make_model, n_genes, space_spec,
 # Problem definition
 # ---------------------------------------------------------------------------
 class FairCPProblem(ElementwiseProblem):
-    def __init__(self, classifier: str, data: dict, caps: dict, alpha: float = 0.10):
+    def __init__(self, classifier: str, data: dict, caps: dict, alpha: float = 0.10,
+                 score: str = "hinge"):
         self.classifier = classifier
         self.d = data                       # dict with X_prop, y_prop, X_cal, ...
         self.caps = caps
         self.alpha = alpha
+        self.score = score                  # "hinge" (paper) or "aps" (our extension)
         self.K = int(len(np.unique(data["y_prop"])))
         self.n_train = len(data["y_prop"])
         super().__init__(n_var=n_genes(classifier), n_obj=2, n_ieq_constr=1,
@@ -60,7 +62,10 @@ class FairCPProblem(ElementwiseProblem):
 
         proba_cal = model.predict_proba(d["X_cal"])
         proba_val = model.predict_proba(d["X_val"])
-        sets = standard_cp(proba_cal, d["y_cal"], proba_val, self.alpha)
+        if self.score == "aps":
+            sets = aps_cp(proba_cal, d["y_cal"], proba_val, self.alpha, seed=7)
+        else:
+            sets = standard_cp(proba_cal, d["y_cal"], proba_val, self.alpha)
 
         f1 = set_size(sets)
         f2 = fairness_gap(sets, d["y_val"], d["a_val"], d["priv"])
@@ -136,9 +141,9 @@ class RunResult:
 def run_nsga2(classifier: str, dataset: str, seed: int = 42,
               pop_size: int = 50, max_gen: int = 200, patience: int = 10,
               alpha: float = 0.10, save_dir: str | Path = "results",
-              verbose: bool = True) -> RunResult:
+              verbose: bool = True, score: str = "hinge") -> RunResult:
     data, caps = prepare(dataset, seed=seed)
-    problem = FairCPProblem(classifier, data, caps, alpha=alpha)
+    problem = FairCPProblem(classifier, data, caps, alpha=alpha, score=score)
 
     algorithm = NSGA2(pop_size=pop_size,
                       crossover=SBX(prob=0.9, eta=15),
@@ -167,7 +172,8 @@ def run_nsga2(classifier: str, dataset: str, seed: int = 42,
     # persist so nothing is lost if the session dies
     save_dir = Path(save_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
-    fn = save_dir / f"{dataset}_{classifier}_seed{seed}_pop{pop_size}_gen{max_gen}.pkl"
+    tag = "" if score == "hinge" else f"_{score}"      # hinge keeps old file names
+    fn = save_dir / f"{dataset}_{classifier}{tag}_seed{seed}_pop{pop_size}_gen{max_gen}.pkl"
     with open(fn, "wb") as fh:
         pickle.dump(rr, fh)
     if verbose:
@@ -179,7 +185,13 @@ def run_nsga2(classifier: str, dataset: str, seed: int = 42,
 # Loading saved runs robustly
 # ---------------------------------------------------------------------------
 def load_result(path) -> RunResult:
-    """Load a pickled RunResult, even if it was created by `python -m src.moo`."""
+    """Load a pickled RunResult, even if it was created by `python -m src.moo`.
+
+    When moo.py is executed as __main__, the class is stored as
+    `__main__.RunResult` in the pickle; a later script running as its own
+    __main__ then cannot find it.  This unpickler redirects that name to
+    `src.moo.RunResult`.
+    """
     import io
     import pickle
 
@@ -191,6 +203,7 @@ def load_result(path) -> RunResult:
 
     with open(path, "rb") as fh:
         return _Unpickler(io.BytesIO(fh.read())).load()
+
 
 # ---------------------------------------------------------------------------
 # CLI:  python -m src.moo compas logit --pop 20 --gen 20 --seed 1
@@ -207,11 +220,12 @@ if __name__ == "__main__":
     ap.add_argument("--patience", type=int, default=10)
     ap.add_argument("--alpha", type=float, default=0.10)
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--score", choices=["hinge", "aps"], default="hinge")
     a = ap.parse_args()
 
     rr = run_nsga2(a.classifier, a.dataset, seed=a.seed, pop_size=a.pop,
                    max_gen=a.gen, patience=a.patience, alpha=a.alpha,
-                   verbose=not a.quiet)
+                   verbose=not a.quiet, score=a.score)
 
     print("\n=== Pareto front (validation) ===")
     print("   f1 (set size)   f2 (gap %)")

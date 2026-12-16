@@ -119,6 +119,45 @@ def fairness_gap(sets: np.ndarray, y: np.ndarray, a: np.ndarray,
 
 
 # ---------------------------------------------------------------------------
+# APS (Adaptive Prediction Sets) non-conformity score -- our improvement
+# ---------------------------------------------------------------------------
+def aps_scores(proba: np.ndarray, rng=None) -> np.ndarray:
+    """APS score for every label: cumulative probability over the labels
+    ranked no less than it.
+
+    If `rng` is given the RANDOMIZED version is used (Romano et al. 2020):
+    subtracting U*p_i smooths the ties. Randomization is needed here because
+    with K=2 the non-randomized APS degenerates: the cumsum hits 1.0 for the
+    second label, so the threshold becomes 1.0 -> always the full set.
+    """
+    n, K = proba.shape
+    order = np.argsort(-proba, axis=1, kind="stable")
+    p_sorted = np.take_along_axis(proba, order, axis=1)
+    cum = np.cumsum(p_sorted, axis=1)
+    if rng is not None:
+        u = rng.uniform(size=(n, 1))
+        cum = cum - u * p_sorted
+    out = np.empty_like(cum)
+    np.put_along_axis(out, order, cum, axis=1)
+    return out
+
+
+def aps_cp(proba_cal: np.ndarray, y_cal: np.ndarray,
+           proba_eval: np.ndarray, alpha: float, seed: int = 0) -> np.ndarray:
+    """Split conformal predictor with the randomized APS score.
+
+    Fixed seeds keep the randomization deterministic across NSGA-II calls,
+    so different individuals are always evaluated on the same noise.
+    """
+    from numpy.random import default_rng
+    rng_cal = default_rng(seed)
+    rng_eval = default_rng(seed + 1)
+    s_cal = label_scores(aps_scores(proba_cal, rng_cal), y_cal)
+    q = conformal_quantile(s_cal, alpha)
+    return aps_scores(proba_eval, rng_eval) <= q
+
+
+# ---------------------------------------------------------------------------
 # Sanity check: Coverage on a real dataset (paper Table 3 style)
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
