@@ -162,13 +162,19 @@ def _strat_key(y: np.ndarray, a: np.ndarray) -> np.ndarray:
 
 def split_indices(y: np.ndarray, a: np.ndarray, seed: int,
                   cal_frac: float = 0.20, make_split: bool = True):
-    """Return integer index arrays (train_cal, val, test) then (proper, cal).
+    """Return integer index arrays (prop, cal, val, test).
 
     Protocol (paper Sec. 4.2 + authors' `train_cal_val_test_split`):
       1. hold-out 50 / 25 / 25 into (train+cal) / validation / test
       2. split the 50% block into 80% proper-train + 20% calibration
          (i.e. 40% / 10% of the whole dataset)
     Every split is stratified jointly on (label, sensitive attribute).
+
+    NOTE (fixed in review round): the validation split takes ONE THIRD of
+    `idx_dev`, because idx_dev is already 75% of the data: removing 1/3 of it
+    leaves 2/3 = 50% of the whole dataset, the remaining 1/3 = 25% is `val`.
+    Before this fix the code removed 25% OF idx_dev (= 18.75% of the data),
+    which silently produced a 56.25 / 18.75 / 25 split instead of 50/25/25.
 
     `make_split=False` stratifies on the label only when the joint
     (label x group) key has cells with <2 members (rare groups in a dataset).
@@ -180,7 +186,9 @@ def split_indices(y: np.ndarray, a: np.ndarray, seed: int,
 
     idx_dev, idx_test = train_test_split(idx, test_size=0.25, stratify=key,
                                          random_state=seed)
-    idx_trcal, idx_val = train_test_split(idx_dev, test_size=0.25,
+    # idx_dev is 75% of the data; cutting 1/3 of it leaves 50% (train+cal)
+    # and gives 25% (val) -- exactly the paper's 50/25/25 protocol.
+    idx_trcal, idx_val = train_test_split(idx_dev, test_size=1.0 / 3.0,
                                           stratify=key[idx_dev], random_state=seed)
 
     idx_prop, idx_cal = train_test_split(idx_trcal, test_size=cal_frac,

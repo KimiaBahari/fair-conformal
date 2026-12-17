@@ -48,7 +48,7 @@ fair-conformal/
 ├── requirements.txt
 ├── .gitignore              # data/ and results/ are ignored (regenerated)
 ├── src/
-│   ├── data.py             # load 3 clean datasets + paper's 50/25/25 split, stratified
+│   ├── data.py             # load 3 clean datasets + paper-inspired 40/10/25/25 split, stratified
 │   ├── conformal.py        # hinge scores, standard CP, Mondrian CP, APS score, metrics
 │   ├── models.py           # gene space (Table 2), decode, tree caps, logit/tree/rf/gb
 │   ├── moo.py              # pymoo Problem + NSGA-II runner (+ patience stopping)
@@ -101,85 +101,66 @@ python -m src.summary --pop 20 --gen 15        # -> results/summary_final.txt
 
 Runs are pickled to `results/` and skipped if already present (resumable).
 
+**Before rerunning on a machine that has older outputs:** rename the old `results/` folder to
+`results_old_split_bug/` first—otherwise the resumable runner may skip old-split pickle files.
+Do not delete them; keep them for audit. The corrected summary is `results_splitfix/summary_final.txt`.
+Pickles are intentionally excluded from Git; the small text summary and HV CSVs are the shareable
+record of the corrected run.
+
+
 ---
 
-## Main results (pop=20, gen=15, α=0.10; 10 seeds where full, see counts)
+## Results and reproducibility notes (fixed split; pop=20, gen=15; α=0.10)
 
-**Marginal validity (paper Table 3 style, test set):**
+**Important split correction.** An earlier version accidentally used 50% of the development
+partition for calibration, producing effective proportions of approximately 45/11.25/18.75/25
+(proper-train/calibration/validation/test), rather than the intended 40/10/25/25. The code is
+now corrected in `src/data.py::split_indices`; `python -m tests.test_split` checks proportions,
+stratification, disjointness, and full coverage. All previously generated files in `results/`
+were produced with the old split and must not be treated as final results. The corrected
+verification subset is in `results_splitfix/` and is the source for the updated claims below. The corrected 2×4 experiment is now complete for the project scope described here.
 
-| dataset / model | α=0.05 | α=0.10 | α=0.20 |
-|---|---|---|---|
-| Adult / logit (hinge) | 0.949 | 0.898 | 0.797 |
-| COMPAS / logit (hinge) | 0.953 | 0.901 | 0.805 |
-| COMPAS / tree (APS) | 0.960 | 0.903 | 0.800 |
+**Data provenance and scope.** The cleaned CSVs in `data/raw/` are the dataset files supplied
+by the paper authors' repository; data preparation was not independently reconstructed from
+raw sources. Adult and COMPAS were run. Diabetes and Nursery, and random-forest experiments,
+were not run. The corrected 2×4 experiment uses 10 seeds for hinge logit/tree on COMPAS and Adult, 5 seeds for APS cells, 5 seeds for COMPAS/GB, and 3 seeds for Adult/GB. Thus this completes the restricted project matrix, not every paper experiment, and is not an exact reproduction of the paper’s 10-run protocol.
 
-Empirical coverage matches `1 − α` on all datasets, as in the paper.
+**Coverage (test set, corrected split):** at α=0.10, means include COMPAS/logit hinge 0.891,
+COMPAS/tree hinge 0.895, Adult/logit hinge 0.899, and Adult/tree hinge 0.901. These are close
+to the nominal 0.90; the corrected sample estimates differ from the earlier split and are
+reported here as descriptive results.
 
-**Efficiency–fairness trade-off (validation, mean over seeds):**
-e.g. Adult/logit (10 seeds): `f1` 1.864 → 1.882 while `f2` drops
-0.88% → 0.57% along the front; on test, all five `f1` percentile rows are
-significantly different from **both** baselines (Friedman + Nemenyi, p<0.05,
-same pattern as the bold cells of the paper's Table 4).
-
-**Hypervolume (2×4 experiment, validation, mean over seeds):**
+**Hypervolume (corrected split, validation; mean across available seeds):**
 
 | dataset | logit hinge | logit APS | tree hinge | tree APS | gb hinge | gb APS |
-|---|---|---|---|---|---|---|
-| COMPAS | 0.739 | 0.696 | 0.925 | 0.763 | **1.026** | 0.857 |
-| Adult | 0.733 | 0.657 | 0.993 | 0.934 | 0.859 | **0.998** |
+|---|---:|---:|---:|---:|---:|---:|
+| COMPAS | 0.840 (10) | 0.711 (5) | 0.924 (10) | 0.801 (5) | 0.995 (5) | 0.820 (5) |
+| Adult | 0.687 (10) | 0.590 (5) | 0.942 (10) | 0.926 (5) | 0.614 (3) | 1.003 (3) |
 
-Seed counts per cell: hinge logit/tree = 10 (COMPAS, Adult); gb hinge = 5 (COMPAS) / 3 (Adult);
-APS = 5 (COMPAS) / 3–5 (Adult). Higher HV = better front.
+Counts in parentheses are seeds. On COMPAS, the mean HV ordering is logit < tree < gradient boosting for both scores. On Adult, tree leads with hinge and GB leads with APS. Given the small seed counts in APS/GB cells, treat these as descriptive, not strong statistical evidence. Earlier statistical tests based on the incorrect split are not carried forward as corrected-split conclusions.
 
-- Friedman across classifiers: COMPAS (hinge) p ≈ 0.015 → **gradient boosting
-  best**; Adult (APS) p ≈ 0.05 → gb best.
-- APS vs hinge (Wilcoxon, paired on seed): no significant difference;
-  in most cells hinge has higher HV (APS produces slightly larger sets,
-  as expected from an adaptive score).
-  On COMPAS/tree, APS did improve test-time coverage gap (1.39% vs 3.33%).
+**Case study (Adult decision tree; corrected split):** select, independently for each of five
+seeds, the fairest validation-front model whose mean set-size objective remains within the
+standard-baseline efficiency budget, then average the per-seed test results. The standard-budget
+variant gives test coverage / mean set size: Male 0.899 / 1.709, Female 0.909 / 1.534,
+Overall 0.902 / 1.651. The no-budget variant gives 0.903 / 1.739, 0.908 / 1.561, and
+0.905 / 1.681, respectively. Paper Table 8 reports 0.903 / 1.733, 0.907 / 1.544,
+and 0.904 / 1.670. The no-budget figures are close to the paper, but the five-seed sample
+and reduced NSGA-II budget mean this is a qualitative comparison, not exact replication.
 
-**Case study (paper Table 8, fairest tree solution on Adult):**
+## Differences and limitations
 
-| group | coverage (test) | set size (test) |
-|---|---|---|
-| Male | 0.959 | 2.37 |
-| Female | 0.949 | 2.11 |
-| Overall | 0.955 | 2.28 |
-
-Equalized coverage holds (gap ≈ 1 pt) while set sizes differ per group —
-the same qualitative finding as the paper.
-
-All tables/figures: `results/summary_final.txt`, `results/figs/`.
-
----
-
-## Differences vs. the paper (implementation notes)
-
-1. **NSGA-II settings reduced** to `pop=20, gen=15` (paper: 50/200) because
-   of compute limits (one Adult/logit seed ≈ 5–8 min). The patience stopping
-   (10 generations) is implemented as in the paper.
-2. **pymoo**'s NSGA-II is used (SBX `prob=0.9, eta=15` — eta is pymoo's
-   default, not reported in the paper; polynomial mutation `eta=5`).
-   The authors used a custom NSGA-II implementation.
-3. **Full-set constraint**: implemented as an inequality constraint
-   `f1 − (K − 1e-3) ≤ 0` (the authors instead set `f2 = 100` when the set
-   covers all labels).
-4. **Log-scaled genes** for `C`, `tol`, `learning_rate` (implementation
-   choice, the paper does not specify the sampling scale).
-5. **APS is the randomized variant** (Romano et al. 2020) with a fixed seed:
-   the plain APS degenerates with K=2 (cumsum saturates at 1.0 → always the
-   full set).
-6. **Diabetes and Nursery were not run** (only Adult and COMPAS were
-   optimized, due to resource limits — Diabetes has 101,766 rows).
-7. **gb = HistGradientBoostingClassifier** (histogram-based; much faster than
-   `GradientBoostingClassifier` on large tabular data).
-
-## Limitations
-
-- Reduced population/generations and fewer seeds for some cells (3–5).
-- Statistical power is low with n=3–5 seeds (Wilcoxon `p ≥ 0.06` everywhere).
-- Diabetes / Nursery datasets, random forest runs, and the full 50/200
-  setting remain for future compute budget.
+- NSGA-II uses pop=20, gen=15 (paper: 50/200); several cells have fewer than 10 seeds.
+- Pymoo's NSGA-II is used instead of the authors' custom implementation.
+- The split bug affected all earlier outputs in `results/`; those are retained for audit but
+  must not be mixed with corrected outputs in `results_splitfix/`.
+- The paper's cleaned CSVs are reused; preprocessing was not independently repeated from raw data.
+- Logistic regression uses no feature scaler, matching the authors' actual model code.
+- Diabetes, Nursery, and random-forest experiments were not run.
+- APS uses a fixed random seed. With two classes, the non-randomized APS variant may saturate
+  to the full label set; the randomized variant is used here.
+- Results are based on small/reduced runs and are descriptive. Avoid broad claims of statistical
+  superiority; uncertainty is high with 3–5 seeds.
 
 ## References
 

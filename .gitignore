@@ -5,3 +5,7 @@ __pycache__/
 data/
 results/
 *.pkl
+results_splitfix/*
+!results_splitfix/summary_final.txt
+!results_splitfix/hv_compas_pop20_gen15.csv
+!results_splitfix/hv_adult_pop20_gen15.csv

@@ -5,13 +5,27 @@ Table 8 reports, for ONE optimal solution (decision tree, Adult), the coverage
 and average set size for the privileged group (Male), the unprivileged group
 (Female) and overall -- on validation and on test.
 
-How we pick that solution: among all Pareto solutions of all seeds we take the
-ONE with the smallest f2 on validation (the fairest), re-fit its model with the
-same seed, and evaluate per group on val and test.
+Selection rule (fixed in review round 1 -- see docs/review_fixes.md):
 
-We also verify the *fairness* of what we report: inside the fairest solution
-the |coverage_male - coverage_female| should be tiny (~0.1-0.2% -- Table 8
-shows 0.904 vs 0.906).
+  For every NSGA-II run (seed) we take that run's FAIREST solution on the
+  validation front, i.e. the smallest f2 -- **subject to an efficiency
+  budget**: the solution's validation set size f1 must not exceed the
+  validation set size of the STANDARD conformal predictor with default
+  hyperparameters (same seed, same split).
+
+  Why the budget?  Without it, the "fairest" point of a front is often the
+  degenerate corner of the trade-off: f1 close to K (the prediction set
+  contains almost every label) where the coverage gap trivially collapses
+  to ~0.  That solution is "fair" only because it is uninformative.  The
+  budget keeps the case study meaningful: the reported predictor must be at
+  least as efficient as the off-the-shelf baseline, and still improve
+  fairness.
+
+  Then every chosen solution is re-fit and evaluated per group on
+  validation and test, and the numbers are AVERAGED OVER SEEDS (the paper's
+  wording: "the fairest solution chosen averaged across 10 independent
+  runs").  With budget="none" the old behaviour (global min f2, single
+  seed) is reproduced for comparison.
 """
 from __future__ import annotations
 
@@ -34,55 +48,109 @@ def _group_stats(sets, y, a, g):
     return float(covered(sets[m], y[m]).mean()), float(sets[m].sum(1).mean())
 
 
+def select_fairest(F: np.ndarray, f1_budget: float | None = None):
+    """Index of the fairest solution of a (f1, f2) front (smallest f2).
+
+    Candidates are restricted to ``f1 <= f1_budget`` when a budget is given;
+    ties on f2 are broken by the smaller f1.  If no solution satisfies the
+    budget, fall back to the smallest-f1 solution and report it
+    (returns ``(index, under_budget)``).
+    """
+    F = np.asarray(F, dtype=float)
+    if f1_budget is None:
+        feas = np.ones(len(F), dtype=bool)
+    else:
+        feas = F[:, 0] <= float(f1_budget) + 1e-12
+    if not feas.any():
+        return int(np.argmin(F[:, 0])), False
+    idx = np.flatnonzero(feas)
+    best = idx[np.lexsort((F[idx, 0], F[idx, 1]))[0]]   # min f2, tie -> min f1
+    return int(best), True
+
+
+def _baseline_budget(dataset, classifier, seed, alpha, results_dir="results",
+                     method="standard") -> float:
+    """Validation f1 of the default-hyperparameter baseline (same seed)."""
+    p = Path(results_dir) / "baselines" / f"{dataset}_{classifier}_seed{seed}.csv"
+    if p.exists():
+        df = pd.read_csv(p)
+        d = df[(df["method"] == method) & (df["split"] == "val")]
+        if len(d):
+            return float(d["f1"].iloc[0])
+    from src.baselines import evaluate_baselines
+    df = evaluate_baselines(dataset, classifier, seed=seed, alpha=alpha,
+                            save_dir=results_dir)
+    d = df[(df["method"] == method) & (df["split"] == "val")]
+    return float(d["f1"].iloc[0])
+
+
 def table8(dataset: str = "adult", classifier: str = "tree",
            pop: int = 20, gen: int = 15, seeds=range(1, 6),
-           alpha: float = 0.10) -> pd.DataFrame:
+           alpha: float = 0.10, budget: str = "standard",
+           results_dir: str | Path = "results", return_seeds: bool = False):
+    """Table 8 style evaluation: per-seed fairest solution (with an
+    efficiency budget), averaged over seeds.
+
+    budget: "standard" | "mondrian" | "none"
+        f1 budget = validation set size of that baseline (same seed);
+        "none" disables the budget (old, degenerate-prone behaviour).
+    """
+    if budget not in ("standard", "mondrian", "none"):
+        raise ValueError(budget)
     runs = []
     for s in seeds:
-        fn = Path("results") / f"{dataset}_{classifier}_seed{s}_pop{pop}_gen{gen}.pkl"
+        fn = Path(results_dir) / f"{dataset}_{classifier}_seed{s}_pop{pop}_gen{gen}.pkl"
         if fn.exists():
             runs.append(load_result(fn))
     if not runs:
         raise FileNotFoundError("no NSGA-II runs found -- run experiments.run_compas first")
 
-    # fairest solution across all runs' Pareto fronts (smallest f2, tie -> smallest f1)
-    best = None
-    for rr in runs:
-        for i in range(len(rr.F)):
-            key = (rr.F[i, 1], rr.F[i, 0])
-            if best is None or key < best[0]:
-                best = (key, rr, i)
-    (f2v, f1v), rr, idx = best
-    gene = rr.X[idx]
-    print(f"fairest solution: seed={rr.seed} f1_val={f1v:.4f} f2_val={f2v:.3f}%")
-    print("hyperparameters:", rr.hp[idx])
-
-    # re-fit and evaluate on val / test
     ds = load(dataset)
-    sp = split_indices(ds.y, ds.a, seed=rr.seed)
     X, y, a = ds.X.to_numpy(), ds.y, ds.a
-    caps = tree_caps(X[sp["prop"]], y[sp["prop"]], seed=rr.seed)
-    hp = decode(classifier, gene, len(sp["prop"]), caps)
-    model = fit_model(make_model(classifier, hp), X[sp["prop"]], y[sp["prop"]])
-    proba_cal = model.predict_proba(X[sp["cal"]])
+    rows, per_seed = [], []
+    for rr in runs:
+        sp = split_indices(ds.y, ds.a, seed=rr.seed)
+        caps = tree_caps(X[sp["prop"]], y[sp["prop"]], seed=rr.seed)
+        b = None if budget == "none" else _baseline_budget(
+            dataset, classifier, rr.seed, alpha, results_dir, budget)
+        i, ok = select_fairest(rr.F, b)
+        f1v, f2v = float(rr.F[i, 0]), float(rr.F[i, 1])
+        gene = rr.X[i]
+        hp = decode(classifier, gene, len(sp["prop"]), caps)
+        model = fit_model(make_model(classifier, hp), X[sp["prop"]], y[sp["prop"]])
+        proba_cal = model.predict_proba(X[sp["cal"]])
 
-    rows = []
-    for split in ("val", "test"):
-        sets = standard_cp(proba_cal, y[sp["cal"]], model.predict_proba(X[sp[split]]), alpha)
-        yv, av = y[sp[split]], a[sp[split]]
-        for g, gname in GROUP_NAMES[dataset].items():
-            cov, size = _group_stats(sets, yv, av, g)
-            rows.append(dict(group=gname, split=split, coverage=round(cov, 3),
-                             set_size=round(size, 3)))
-        rows.append(dict(group="Overall", split=split,
-                         coverage=round(float(covered(sets, yv).mean()), 3),
-                         set_size=round(float(sets.sum(1).mean()), 3)))
+        rec = dict(seed=rr.seed, f1_val=f1v, f2_val=f2v,
+                   budget=(None if b is None else round(b, 4)),
+                   under_budget=bool(ok), hp=hp)
+        per_seed.append(rec)
+        print(f"seed={rr.seed}: f1_val={f1v:.4f} f2_val={f2v:.3f}% "
+              f"budget={'-' if b is None else f'{b:.4f}'}"
+              f"{'' if ok or b is None else '  [fallback: no solution under budget]'}")
 
-    df = pd.DataFrame(rows).pivot(index="group", columns="split",
-                                  values=["coverage", "set_size"])
-    # order: Male, Female, Overall
-    order = ["Male", "Female", "Overall"] if dataset == "adult" else list(df.index)
-    return df.loc[order]
+        for split in ("val", "test"):
+            sets = standard_cp(proba_cal, y[sp["cal"]],
+                               model.predict_proba(X[sp[split]]), alpha)
+            yv, av = y[sp[split]], a[sp[split]]
+            for g, gname in GROUP_NAMES[dataset].items():
+                cov, size = _group_stats(sets, yv, av, g)
+                rows.append(dict(seed=rr.seed, group=gname, split=split,
+                                 coverage=cov, set_size=size))
+            rows.append(dict(seed=rr.seed, group="Overall", split=split,
+                             coverage=float(covered(sets, yv).mean()),
+                             set_size=float(sets.sum(1).mean())))
+
+    long = pd.DataFrame(rows)
+    agg = (long.groupby(["group", "split"])[["coverage", "set_size"]]
+               .mean().round(3))
+    piv = agg.unstack("split").swaplevel(axis=1).sort_index(axis=1)
+    order = ["Male", "Female", "Overall"] if dataset == "adult" else list(piv.index)
+    mean_df = piv.loc[order]
+
+    per_seed_df = pd.DataFrame(per_seed)
+    if return_seeds:
+        return mean_df, per_seed_df
+    return mean_df
 
 
 if __name__ == "__main__":
@@ -93,9 +161,13 @@ if __name__ == "__main__":
     ap.add_argument("--gen", type=int, default=15)
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--alpha", type=float, default=0.10)
+    ap.add_argument("--budget", choices=["standard", "mondrian", "none"],
+                    default="standard")
+    ap.add_argument("--results-dir", default="results")
     a = ap.parse_args()
 
     df = table8(a.dataset, a.classifier, a.pop, a.gen,
-                seeds=range(1, a.seeds + 1), alpha=a.alpha)
-    print("\n=== Table 8 style: fairest solution, per-group coverage and set size ===")
+                seeds=range(1, a.seeds + 1), alpha=a.alpha,
+                budget=a.budget, results_dir=a.results_dir)
+    print("\n=== Table 8 style: fairest solution per seed, averaged over seeds ===")
     print(df.round(3).to_string())
