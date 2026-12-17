@@ -35,8 +35,9 @@ conformal predictors (a repertoire of efficiency–fairness trade-offs).
    score and re-ran NSGA-II with it.
 2. **Gradient boosting** — a fourth classifier (`HistGradientBoostingClassifier`)
    with its own 6-gene search space, on top of the paper's logit / tree / RF.
-3. **2×4 experiment** `{hinge, APS} × {logit, tree, gb}` compared with
-   **hypervolume** + paired statistical tests (Wilcoxon, Friedman).
+3. **2×4 experiment** `{hinge, APS} × {logit, tree, gb}` compared using
+   validation **hypervolume**. Statistical tests reported for the earlier, incorrect split
+   are not used as evidence for the corrected results; corrected-split findings are descriptive.
 
 ---
 
@@ -60,7 +61,12 @@ fair-conformal/
 │   └── summary.py          # everything into results/summary_final.txt + HV barplots
 ├── experiments/
 │   └── run_compas.py       # multi-seed NSGA-II driver (resumable, joblib-parallel)
-└── results/                # generated (git-ignored): *.pkl, report_*.txt, figs/
+├── tests/
+│   └── test_split.py       # proportions, stratification, disjointness, coverage
+├── report/                 # Persian report source + DOCX/PDF deliverables
+├── slides/                 # slide builder + PPTX (personal cheatsheet is not committed)
+├── results_splitfix/       # corrected summary + HV CSVs; pickle files are ignored
+└── results/                # regenerated outputs (git-ignored), including figures
 ```
 
 ---
