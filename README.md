@@ -94,7 +94,7 @@ python -m experiments.run_compas adult  gb    --pop 20 --gen 15 --seeds 3  --sco
 # 4) analysis
 python -m src.analysis --dataset compas --classifier logit --pop 20 --gen 15 --seeds 10
 python -m src.plots    --dataset compas --pop 20 --gen 15 --seeds 10
-python -m src.case_study --dataset adult --classifier tree --pop 20 --gen 15 --seeds 10
+python -m src.case_study --dataset adult --classifier tree --pop 20 --gen 15 --seeds 5 --budget standard
 python -m src.hypervolume --dataset compas --pop 20 --gen 15 --seeds 5
 python -m src.summary --pop 20 --gen 15        # -> results/summary_final.txt
 ```
