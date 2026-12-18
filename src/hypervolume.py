@@ -1,6 +1,6 @@
 """
 Hypervolume comparison of Pareto fronts -- the quantitative companion of the
-"2 x 4" experiment {hinge, APS} x {logit, tree, gb}.
+"2 x 3" experiment {hinge, APS} x {logit, tree, gb}.
 
 Why: looking at two fronts is not enough to say which one is "better".
 Hypervolume (HV) measures the area (volume) dominated by the front up to a
@@ -36,19 +36,19 @@ SCORES = ("hinge", "aps")
 REF = np.array([1.05, 1.05])
 
 
-def _path(dataset, classifier, score, seed, pop, gen):
+def _path(dataset, classifier, score, seed, pop, gen, results_dir="results"):
     tag = "" if score == "hinge" else f"_{score}"
-    return Path("results") / f"{dataset}_{classifier}{tag}_seed{seed}_pop{pop}_gen{gen}.pkl"
+    return Path(results_dir) / f"{dataset}_{classifier}{tag}_seed{seed}_pop{pop}_gen{gen}.pkl"
 
 
-def load_all(dataset, pop, gen, seeds):
+def load_all(dataset, pop, gen, seeds, results_dir="results"):
     """dict[(clf, score)][seed] = RunResult (only existing files)."""
     out = {}
     for clf in CLASSIFIERS:
         for score in SCORES:
             runs = {}
             for s in seeds:
-                p = _path(dataset, clf, score, s, pop, gen)
+                p = _path(dataset, clf, score, s, pop, gen, results_dir)
                 if p.exists():
                     runs[s] = load_result(p)
             if runs:
@@ -72,8 +72,8 @@ def normalise_fronts(all_runs, K):
     return norm, dict(f1=(lo1, hi1), f2=(lo2, hi2))
 
 
-def hv_table(dataset, pop, gen, seeds):
-    all_runs = load_all(dataset, pop, gen, seeds)
+def hv_table(dataset, pop, gen, seeds, results_dir="results"):
+    all_runs = load_all(dataset, pop, gen, seeds, results_dir)
     if not all_runs:
         print("no runs found")
         return None, None
@@ -135,12 +135,13 @@ if __name__ == "__main__":
     ap.add_argument("--gen", type=int, default=15)
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--start-seed", type=int, default=1)
+    ap.add_argument("--results-dir", default="results")
     a = ap.parse_args()
 
     seeds = list(range(a.start_seed, a.start_seed + a.seeds))
-    df, summary = hv_table(a.dataset, a.pop, a.gen, seeds)
+    df, summary = hv_table(a.dataset, a.pop, a.gen, seeds, a.results_dir)
     if df is not None:
         paired_tests(df)
-        out = Path("results") / f"hv_{a.dataset}_pop{a.pop}_gen{a.gen}.csv"
+        out = Path(a.results_dir) / f"hv_{a.dataset}_pop{a.pop}_gen{a.gen}.csv"
         df.to_csv(out, index=False)
         print(f"\n[saved] {out}")

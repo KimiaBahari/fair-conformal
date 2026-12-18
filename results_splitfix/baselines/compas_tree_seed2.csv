@@ -1,0 +1,5 @@
+dataset,classifier,seed,alpha,method,split,f1,f2,coverage
+compas,tree,2,0.1,standard,val,2.0,0.0,1.0
+compas,tree,2,0.1,standard,test,2.0,0.0,1.0
+compas,tree,2,0.1,mondrian,val,1.830931263858093,9.945945945945944,0.9490022172949002
+compas,tree,2,0.1,mondrian,test,1.8436807095343681,9.956709956709952,0.9490022172949002

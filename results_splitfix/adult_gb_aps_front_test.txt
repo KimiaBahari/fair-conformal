@@ -1,0 +1,10 @@
+seed=1: f1_val=1.6401, f2_val=0.0086%, f1_test=1.6416, f2_test=0.2001%, coverage_test=0.9003
+seed=2: f1_val=1.6518, f2_val=0.0000%, f1_test=1.6627, f2_test=0.6303%, coverage_test=0.9033
+seed=3: f1_val=1.6464, f2_val=0.0000%, f1_test=1.6553, f2_test=0.4303%, coverage_test=0.9021
+
+Mean (std) across seeds:
+f1_val: 1.6461 (0.0059)
+f2_val: 0.0029 (0.0049)
+f1_test: 1.6532 (0.0107)
+f2_test: 0.4202 (0.2153)
+coverage_test: 0.9019 (0.0015)

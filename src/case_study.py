@@ -5,7 +5,7 @@ Table 8 reports, for ONE optimal solution (decision tree, Adult), the coverage
 and average set size for the privileged group (Male), the unprivileged group
 (Female) and overall -- on validation and on test.
 
-Selection rule (fixed in review round 1 -- see docs/review_fixes.md):
+Selection rule:
 
   For every NSGA-II run (seed) we take that run's FAIREST solution on the
   validation front, i.e. the smallest f2 -- **subject to an efficiency
@@ -24,8 +24,8 @@ Selection rule (fixed in review round 1 -- see docs/review_fixes.md):
   Then every chosen solution is re-fit and evaluated per group on
   validation and test, and the numbers are AVERAGED OVER SEEDS (the paper's
   wording: "the fairest solution chosen averaged across 10 independent
-  runs").  With budget="none" the old behaviour (global min f2, single
-  seed) is reproduced for comparison.
+  runs").  With budget="none", the efficiency constraint is disabled; results are still
+computed and averaged over the available seeds.
 """
 from __future__ import annotations
 

@@ -1,0 +1,22 @@
+normalisation bounds: f1 in [1.471, 3.000], f2 in [0.00, 3.51]
+
+=== Hypervolume on validation: mean (std) over seeds (higher is better) ===
+                    mean     std  count
+classifier score                       
+gb         aps    1.0026  0.0075      3
+           hinge  0.6141  0.1813      3
+logit      aps    0.5902  0.1181      5
+           hinge  0.6871  0.0846     10
+tree       aps    0.9259  0.0093      5
+           hinge  0.9423  0.0766     10
+
+=== Wilcoxon signed-rank: hinge vs APS (paired on seed) ===
+  logit : n=5  mean hinge=0.6750  mean aps=0.5902  wilcoxon p=0.0625
+  tree  : n=5  mean hinge=0.9330  mean aps=0.9259  wilcoxon p=0.6250
+  gb    : n=3  mean hinge=0.6141  mean aps=1.0026  wilcoxon p=0.2500
+
+=== Friedman across classifiers (same score, same seeds) ===
+  score=hinge: n=3  friedman p=0.2636  means: gb=0.6141, logit=0.7003, tree=0.9052
+  score=aps  : n=3  friedman p=0.0498  means: gb=1.0026, logit=0.6241, tree=0.9287
+
+[saved] results_splitfix\hv_adult_pop20_gen15.csv

@@ -9,3 +9,14 @@ results_splitfix/*
 !results_splitfix/summary_final.txt
 !results_splitfix/hv_compas_pop20_gen15.csv
 !results_splitfix/hv_adult_pop20_gen15.csv
+!results_splitfix/stats_compas.txt
+!results_splitfix/stats_adult.txt
+!results_splitfix/case_study_adult_tree.txt
+!results_splitfix/adult_gb_aps_front_test.txt
+!results_splitfix/baselines/
+!results_splitfix/baselines/*.csv
+!results_splitfix/baseline_missing_runs.txt
+!results_splitfix/baseline_summary.csv
+.vscode/
+results_old_split_bug/
+

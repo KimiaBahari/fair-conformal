@@ -1,0 +1,13 @@
+seed=1: f1_val=1.6215 f2_val=1.222% budget=1.6323
+seed=2: f1_val=1.6721 f2_val=0.175% budget=1.6779
+seed=3: f1_val=1.6390 f2_val=0.270% budget=1.6405
+seed=4: f1_val=1.6651 f2_val=0.067% budget=1.6741
+seed=5: f1_val=1.6513 f2_val=0.719% budget=1.6553
+
+=== Table 8 style: fairest solution per seed, averaged over seeds ===
+split       test               val         
+        coverage set_size coverage set_size
+group                                      
+Male       0.899    1.709    0.900    1.709
+Female     0.909    1.534    0.905    1.529
+Overall    0.902    1.651    0.902    1.650
