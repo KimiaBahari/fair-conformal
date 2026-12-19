@@ -170,9 +170,11 @@ def split_indices(y: np.ndarray, a: np.ndarray, seed: int,
          (i.e. 40% / 10% of the whole dataset)
     Every split is stratified jointly on (label, sensitive attribute).
 
-    The validation split takes one third of `idx_dev`, which contains 75% of the
-    data. This assigns 25% of the full dataset to validation and leaves 50% for
-    proper-train plus calibration.
+    NOTE (fixed in review round): the validation split takes ONE THIRD of
+    `idx_dev`, because idx_dev is already 75% of the data: removing 1/3 of it
+    leaves 2/3 = 50% of the whole dataset, the remaining 1/3 = 25% is `val`.
+    Before this fix the code removed 25% OF idx_dev (= 18.75% of the data),
+    which silently produced a 56.25 / 18.75 / 25 split instead of 50/25/25.
 
     `make_split=False` stratifies on the label only when the joint
     (label x group) key has cells with <2 members (rare groups in a dataset).

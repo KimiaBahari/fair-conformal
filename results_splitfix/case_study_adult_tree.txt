@@ -1,13 +1,43 @@
-seed=1: f1_val=1.6215 f2_val=1.222% budget=1.6323
-seed=2: f1_val=1.6721 f2_val=0.175% budget=1.6779
-seed=3: f1_val=1.6390 f2_val=0.270% budget=1.6405
-seed=4: f1_val=1.6651 f2_val=0.067% budget=1.6741
-seed=5: f1_val=1.6513 f2_val=0.719% budget=1.6553
+Adult decision-tree case study (corrected split)
+Selection: minimum validation f2 per seed; test is used only for final evaluation.
+Standard-budget selection is constrained by the standard baseline's validation f1.
+No-budget selection imposes no f1 constraint.
+Reported group summaries are means across the five available seeds.
 
-=== Table 8 style: fairest solution per seed, averaged over seeds ===
+==============================================================================
+BUDGET: standard
+==============================================================================
+Per-seed selected solution diagnostics:
+ seed   f1_val   f2_val   budget  under_budget                                                                                          hp  val_Male_coverage  val_Male_set_size  val_Female_coverage  val_Female_set_size  val_Overall_coverage  val_Overall_set_size  test_Male_coverage  test_Male_set_size  test_Female_coverage  test_Female_set_size  test_Overall_coverage  test_Overall_set_size
+    1 1.621497 1.221940 1.632300          True {'criterion': 'entropy', 'max_depth': 40, 'min_samples_split': 595, 'max_leaf_nodes': 2927}           0.893404           1.670686             0.905623             1.521760              0.897440              1.621497            0.895105            1.683627              0.910736              1.522377               0.900266               1.630380
+    2 1.672050 0.174528 1.677900          True    {'criterion': 'gini', 'max_depth': 39, 'min_samples_split': 457, 'max_leaf_nodes': 5655}           0.905101           1.727843             0.906846             1.558924              0.905677              1.672050            0.902942            1.725826              0.913671              1.564930               0.906485               1.672696
+    3 1.639021 0.270393 1.640500          True  {'criterion': 'entropy', 'max_depth': 27, 'min_samples_split': 76, 'max_leaf_nodes': 6041}           0.894851           1.700350             0.897555             1.514670              0.895744              1.639021            0.892452            1.700506              0.896796              1.532893               0.893887               1.645159
+    4 1.665105 0.066669 1.674100          True {'criterion': 'entropy', 'max_depth': 10, 'min_samples_split': 106, 'max_leaf_nodes': 3117}           0.906668           1.737007             0.907335             1.519315              0.906888              1.665105            0.899204            1.721847              0.908780              1.519932               0.902366               1.655172
+    5 1.651296 0.719153 1.655300          True    {'criterion': 'gini', 'max_depth': 17, 'min_samples_split': 108, 'max_leaf_nodes': 4129}           0.901121           1.711443             0.908313             1.529340              0.903497              1.651296            0.903906            1.715216              0.916116              1.527513               0.907938               1.653234
+
+Per-group metrics (mean across seeds; validation and test):
 split       test               val         
         coverage set_size coverage set_size
 group                                      
 Male       0.899    1.709    0.900    1.709
 Female     0.909    1.534    0.905    1.529
 Overall    0.902    1.651    0.902    1.650
+
+==============================================================================
+BUDGET: none
+==============================================================================
+Per-seed selected solution diagnostics:
+ seed   f1_val   f2_val budget under_budget                                                                                           hp  val_Male_coverage  val_Male_set_size  val_Female_coverage  val_Female_set_size  val_Overall_coverage  val_Overall_set_size  test_Male_coverage  test_Male_set_size  test_Female_coverage  test_Female_set_size  test_Overall_coverage  test_Overall_set_size
+    1 1.694420 0.942867   None         None {'criterion': 'entropy', 'max_depth': 39, 'min_samples_split': 1405, 'max_leaf_nodes': 3222}           0.903774           1.749910             0.913203             1.581907              0.906888              1.694420            0.902821            1.755727              0.913426              1.575691               0.906323               1.696277
+    2 1.697327 0.031131   None         None   {'criterion': 'entropy', 'max_depth': 34, 'min_samples_split': 912, 'max_leaf_nodes': 263}           0.906668           1.750874             0.906357             1.588753              0.906565              1.697327            0.905836            1.749578              0.912693              1.600636               0.908100               1.700396
+    3 1.641282 0.049280   None         None   {'criterion': 'entropy', 'max_depth': 14, 'min_samples_split': 75, 'max_leaf_nodes': 5790}           0.902930           1.706258             0.903423             1.509535              0.903093              1.641282            0.900289            1.708585              0.901198              1.536072               0.900590               1.651619
+    4 1.674231 0.044218   None         None   {'criterion': 'entropy', 'max_depth': 10, 'min_samples_split': 83, 'max_leaf_nodes': 3497}           0.908115           1.743639             0.908557             1.533496              0.908261              1.674231            0.900651            1.727152              0.910492              1.531181               0.903901               1.662440
+    5 1.689897 0.010345   None         None      {'criterion': 'gini', 'max_depth': 9, 'min_samples_split': 1064, 'max_leaf_nodes': 315}           0.904015           1.748463             0.903912             1.571149              0.903981              1.689897            0.907644            1.756209              0.903155              1.563218               0.906162               1.692482
+
+Per-group metrics (mean across seeds; validation and test):
+split       test               val         
+        coverage set_size coverage set_size
+group                                      
+Male       0.903    1.739    0.905    1.740
+Female     0.908    1.561    0.907    1.557
+Overall    0.905    1.681    0.906    1.679

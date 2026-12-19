@@ -1,0 +1,18 @@
+Extended corrected-split experiment summary
+
+These are additional runs; prior results in results/ are not read.
+
+COMPAS / tree / seed 1; validation-front comparison
+  reduced budget (pop=20, gen=15): actual_generations=16, front_size=20, f1_range=[1.5455, 1.6037], f2_range=[0.0315, 2.6429], HV_shared_bounds=1.061875
+  paper population/generation cap (pop=50, gen=200): actual_generations=15, front_size=34, f1_range=[1.5360, 1.5521], f2_range=[0.0082, 0.5266], HV_shared_bounds=1.094196
+
+COMPAS / logit / seed 1; validation-front comparison
+  reduced budget (pop=20, gen=15): actual_generations=16, front_size=20, f1_range=[1.5521, 1.5771], f2_range=[1.1182, 1.5903], HV_shared_bounds=0.567523
+  paper population/generation cap (pop=50, gen=200): actual_generations=25, front_size=39, f1_range=[1.5471, 1.5809], f2_range=[0.9988, 2.1591], HV_shared_bounds=0.621730
+
+Diabetes / tree / hinge; corrected split; pop=20, gen=15; validation-selected min-f2 point
+seed | actual_gen | front_n | f1_val | f2_val_pct | coverage_test | set_size_test | f2_test_pct
+1 | 16 | 20 | 2.107539 | 0.520562 | 0.901030 | 2.108639 | 1.433384
+2 | 13 | 20 | 2.116893 | 0.411399 | 0.911367 | 2.116304 | 0.856610
+3 | 14 | 20 | 2.070710 | 0.649527 | 0.899851 | 2.069138 | 1.228974
+mean (sample SD): 2.098381 (0.024416) | 0.527163 (0.119201) | 0.904082 (0.006336) | 2.098027 (0.025311) | 1.172990 (0.292434)

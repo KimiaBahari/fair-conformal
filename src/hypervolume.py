@@ -1,6 +1,6 @@
 """
 Hypervolume comparison of Pareto fronts -- the quantitative companion of the
-"2 x 3" experiment {hinge, APS} x {logit, tree, gb}.
+2 x 3 experiment {hinge, APS} x {logit, tree, gb}.
 
 Why: looking at two fronts is not enough to say which one is "better".
 Hypervolume (HV) measures the area (volume) dominated by the front up to a
@@ -41,7 +41,7 @@ def _path(dataset, classifier, score, seed, pop, gen, results_dir="results"):
     return Path(results_dir) / f"{dataset}_{classifier}{tag}_seed{seed}_pop{pop}_gen{gen}.pkl"
 
 
-def load_all(dataset, pop, gen, seeds, results_dir="results"):
+def load_all(dataset, pop, gen, seeds, results_dir="results"): 
     """dict[(clf, score)][seed] = RunResult (only existing files)."""
     out = {}
     for clf in CLASSIFIERS:
@@ -73,7 +73,7 @@ def normalise_fronts(all_runs, K):
 
 
 def hv_table(dataset, pop, gen, seeds, results_dir="results"):
-    all_runs = load_all(dataset, pop, gen, seeds, results_dir)
+    all_runs = load_all(dataset, pop, gen, seeds, results_dir=results_dir)
     if not all_runs:
         print("no runs found")
         return None, None
@@ -139,7 +139,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
 
     seeds = list(range(a.start_seed, a.start_seed + a.seeds))
-    df, summary = hv_table(a.dataset, a.pop, a.gen, seeds, a.results_dir)
+    df, summary = hv_table(a.dataset, a.pop, a.gen, seeds, results_dir=a.results_dir)
     if df is not None:
         paired_tests(df)
         out = Path(a.results_dir) / f"hv_{a.dataset}_pop{a.pop}_gen{a.gen}.csv"

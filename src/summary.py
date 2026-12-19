@@ -122,7 +122,7 @@ def main(pop: int, gen: int):
                   f"f2_test={d['f2_test'][0]:.3f} ({d['f2_test'][1]:.3f})")
 
     P("\n" + "=" * 78)
-    P("HYPERVOLUME (2x4: hinge/APS x logit/tree/gb)")
+    P("HYPERVOLUME (2x3: hinge/APS x logit/tree/gb)")
     P("=" * 78)
     for dataset in DATASETS:
         P(f"\n--- {dataset} ---")

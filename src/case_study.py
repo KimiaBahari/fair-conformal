@@ -24,8 +24,9 @@ Selection rule:
   Then every chosen solution is re-fit and evaluated per group on
   validation and test, and the numbers are AVERAGED OVER SEEDS (the paper's
   wording: "the fairest solution chosen averaged across 10 independent
-  runs").  With budget="none", the efficiency constraint is disabled; results are still
-computed and averaged over the available seeds.
+  runs").  With budget="none", the f1 constraint is disabled and the minimum-f2
+  validation point is selected independently for every seed. This provides
+  a no-budget comparison using the same seed set.
 """
 from __future__ import annotations
 
@@ -122,8 +123,7 @@ def table8(dataset: str = "adult", classifier: str = "tree",
 
         rec = dict(seed=rr.seed, f1_val=f1v, f2_val=f2v,
                    budget=(None if b is None else round(b, 4)),
-                   under_budget=bool(ok), hp=hp)
-        per_seed.append(rec)
+                   under_budget=(None if b is None else bool(ok)), hp=hp)
         print(f"seed={rr.seed}: f1_val={f1v:.4f} f2_val={f2v:.3f}% "
               f"budget={'-' if b is None else f'{b:.4f}'}"
               f"{'' if ok or b is None else '  [fallback: no solution under budget]'}")
@@ -134,11 +134,17 @@ def table8(dataset: str = "adult", classifier: str = "tree",
             yv, av = y[sp[split]], a[sp[split]]
             for g, gname in GROUP_NAMES[dataset].items():
                 cov, size = _group_stats(sets, yv, av, g)
+                rec[f"{split}_{gname}_coverage"] = cov
+                rec[f"{split}_{gname}_set_size"] = size
                 rows.append(dict(seed=rr.seed, group=gname, split=split,
                                  coverage=cov, set_size=size))
+            overall_cov = float(covered(sets, yv).mean())
+            overall_size = float(sets.sum(1).mean())
+            rec[f"{split}_Overall_coverage"] = overall_cov
+            rec[f"{split}_Overall_set_size"] = overall_size
             rows.append(dict(seed=rr.seed, group="Overall", split=split,
-                             coverage=float(covered(sets, yv).mean()),
-                             set_size=float(sets.sum(1).mean())))
+                             coverage=overall_cov, set_size=overall_size))
+        per_seed.append(rec)
 
     long = pd.DataFrame(rows)
     agg = (long.groupby(["group", "split"])[["coverage", "set_size"]]

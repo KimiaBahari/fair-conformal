@@ -25,7 +25,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
-FIG = ROOT / "results" / "figs"
+FIG = Path(__file__).resolve().parent / "assets"
 OUT = Path(__file__).resolve().parent / "fair_conformal_slides.pptx"
 
 FONT = "Vazirmatn"   # formal Persian font (install from slides/fonts/)
@@ -47,7 +47,7 @@ WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 PALE = RGBColor(0xC9, 0xD4, 0xF2)        # pale text on dark
 PALE2 = RGBColor(0x9F, 0xAE, 0xE0)
 
-FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 _LRM = "\u200e"
 
 
@@ -173,7 +173,8 @@ def add_text(slide, x, y, w, h, lines, align=PP_ALIGN.RIGHT,
             p.space_after = Pt(ln["space_after"])
         if ln.get("space_before") is not None:
             p.space_before = Pt(ln["space_before"])
-        text = _fix_bidi(ln["t"])
+        # Normalize all Persian/Arabic digits to ASCII for a consistent academic deck.
+        text = _fix_bidi(ln["t"]).translate(FA_DIGITS)
         if ln.get("bullet"):
             text = "• " + text
         parts = text.split("\n")
@@ -261,7 +262,7 @@ def table(slide, x, y, w, h, data, col_widths=None, fs=13,
             tf.word_wrap = True
             p = tf.paragraphs[0]
             p.alignment = PP_ALIGN.CENTER
-            txt = _fix_bidi(str(data[i][j]))
+            txt = _fix_bidi(str(data[i][j])).translate(FA_DIGITS)
             ltr = not _has_fa(txt)
             _set_rtl(p, rtl=not ltr)
             r = p.add_run()
@@ -287,299 +288,293 @@ def build():
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
 
-    # ---------------- 1. title ----------------
+    # 1. Cover
     s = new_slide(prs)
     add_grad_box(s, 0, 0, 13.333, 7.5, DEEP, INDIGO, angle=0)
     add_grad_box(s, 0, 4.62, 13.333, 0.06, ACCENT, ACCENT2, angle=0)
-    add_text(s, 0.9, 0.95, 11.5, 1.5,
-             [dict(t="بازتولید و بهبود «مجموعه‌های پیش‌بینی منصفانه از طریق بهینه‌سازی چندهدفهٔ ابرپارامتر»",
-                   size=30, bold=True, color=WHITE, align=PP_ALIGN.CENTER)])
-    add_text(s, 1.5, 2.35, 10.3, 0.7,
+    add_text(s, 0.9, 0.9, 11.5, 1.55,
+             [dict(t="بازتولید محدود و گسترش «مجموعه‌های پیش‌بینی منصفانه»",
+                   size=30, bold=True, color=WHITE, align=PP_ALIGN.CENTER),
+              dict(t="از طریق بهینه‌سازی چندهدفهٔ ابرپارامتر", size=24, bold=True,
+                   color=WHITE, align=PP_ALIGN.CENTER, space_before=8)])
+    add_text(s, 1.2, 2.75, 10.9, 0.75,
              [dict(t="Fair Prediction Sets through Multi-Objective Hyperparameter Optimization",
-                   size=17, color=PALE2, italic=True, align=PP_ALIGN.CENTER)])
-    add_text(s, 1.5, 3.2, 10.3, 1.2,
+                   size=16, color=PALE2, italic=True, align=PP_ALIGN.CENTER)])
+    add_text(s, 1.5, 3.55, 10.3, 0.9,
              [dict(t="García-Galindo · López-De-Castro · Armañanzas — Machine Learning 114:27 (2025)",
-                   size=15, color=PALE, align=PP_ALIGN.CENTER)])
-    add_text(s, 1.5, 4.95, 10.3, 1.6,
-             [dict(t="کیمیا بهاری", size=22, bold=True, color=WHITE,
-                   align=PP_ALIGN.CENTER),
+                   size=14, color=PALE, align=PP_ALIGN.CENTER)])
+    add_text(s, 1.5, 5.0, 10.3, 1.4,
+             [dict(t="کیمیا بهاری", size=21, bold=True, color=WHITE, align=PP_ALIGN.CENTER),
               dict(t="مبانی یادگیری آماری (شناسایی الگو) — استاد: دکتر محمدعلی تبرزد",
-                   size=14, color=PALE, space_before=6, align=PP_ALIGN.CENTER),
-              dict(t="github.com/KimiaBahari/fair-conformal", size=13,
-                   color=PALE2, space_before=6, align=PP_ALIGN.CENTER, ltr=True)])
+                   size=13, color=PALE, space_before=8, align=PP_ALIGN.CENTER),
+              dict(t="Article DOI: https://doi.org/10.1007/s10994-024-06721-w", size=12, color=PALE2,
+                   space_before=7, align=PP_ALIGN.CENTER, ltr=True),
+              dict(t="Project repository: https://github.com/KimiaBahari/fair-conformal", size=12, color=PALE2,
+                   space_before=4, align=PP_ALIGN.CENTER, ltr=True)])
 
-    # ---------------- 2. the problem ----------------
+    # 2. Problem and objective
     s = new_slide(prs)
-    add_title_bar(s, "مسئله در یک اسلاید", 1)
-    add_text(s, 0.5, 1.12, 12.3, 0.9,
-             [dict(t="پیش‌بینی هم‌نوا به‌جای یک برچسب، «مجموعه‌ای از برچسب‌ها» می‌دهد که با احتمال دست‌کم ۱ منهای آلفا، برچسب واقعی در آن است.",
-                   size=18, bold=True, color=PURPLE)])
-    add_box(s, 7.0, 2.0, 5.8, 1.75, fill=LIGHT, line=ACCENT, radius=0.12)
-    add_text(s, 7.2, 2.12, 5.4, 1.55,
-             [dict(t="کارایی: f1", size=18, bold=True, color=INDIGO),
-              dict(t="میانگین اندازهٔ مجموعه‌های پیش‌بینی", size=15),
-              dict(t="هدف: کمینه شود", size=13, color=MUTED)])
-    add_box(s, 0.55, 2.0, 5.8, 1.75, fill=LIGHT, line=ACCENT, radius=0.12)
-    add_text(s, 0.75, 2.12, 5.4, 1.55,
-             [dict(t="انصاف: f2", size=18, bold=True, color=INDIGO),
-              dict(t="درصدِ اختلاف پوشش گروه ممتاز با سایر گروه‌ها", size=15),
-              dict(t="هدف: کمینه شود", size=13, color=MUTED)])
-    add_text(s, 0.55, 3.95, 12.3, 1.0,
-             [dict(t="این دو هدف با هم رقابت دارند: مجموعه‌های کوچک‌تر در برابر پوشش نابرابر بین گروه‌ها.",
-                   size=19, bold=True, color=ACCENT)])
-    add_text(s, 0.55, 4.7, 12.3, 1.8,
-             [dict(t="ایدهٔ مقاله: ابرپارامترهای مدل را با NSGA-II جست‌وجو کن تا «جبههٔ پارتو» به دست بیاید:",
-                   size=17),
-              dict(t="طیفی از مدل‌ها، از «کم‌حجم و نابرابر» تا «حجیم و برابر» — یک منو، نه یک مدل.",
-                   size=17, bold=True, color=ACCENT2),
-              dict(t="کار من: پیاده‌سازی خط لوله و اجرای محدود؛ خطای تقسیم داده اصلاح و صریحاً گزارش شد.",
-                   size=16, color=MUTED, space_before=8)])
+    add_title_bar(s, "مسئله: کوچک بودن در برابر انصاف پوشش", 1)
+    add_text(s, 0.55, 1.12, 12.2, 0.75,
+             [dict(t="پیش‌بینی هم‌نوا به‌جای یک برچسب، مجموعه‌ای از برچسب‌های محتمل می‌دهد.",
+                   size=20, bold=True, color=PURPLE)])
+    add_box(s, 6.9, 2.05, 5.85, 1.65, fill=LIGHT, line=ACCENT, radius=0.1)
+    add_text(s, 7.15, 2.18, 5.35, 1.35,
+             [dict(t="کارایی — f1", size=18, bold=True, color=INDIGO),
+              dict(t="میانگین اندازهٔ مجموعهٔ پیش‌بینی؛ کمینه شود.", size=15)])
+    add_box(s, 0.58, 2.05, 5.85, 1.65, fill=LIGHT, line=ACCENT, radius=0.1)
+    add_text(s, 0.83, 2.18, 5.35, 1.35,
+             [dict(t="شکاف پوشش — f2", size=18, bold=True, color=INDIGO),
+              dict(t="میانگین اختلاف مطلق پوشش گروه ممتاز و سایر گروه‌ها، برحسب واحد درصد؛ کمینه شود.", size=14)])
+    add_text(s, 0.6, 4.0, 12.1, 1.5,
+             [dict(t="این هدف‌ها می‌توانند با هم تعارض داشته باشند؛ NSGA-II به‌جای یک جواب واحد، جبهه‌ای از مصالحه‌ها می‌سازد.",
+                   size=19, bold=True, color=ACCENT),
+              dict(t="تضمین conformal استاندارد حاشیه‌ای است؛ هدف f2 به‌تنهایی تضمین پوشش شرطی یا برابری کامل گروه‌ها نیست.",
+                   size=15, color=MUTED, space_before=8)])
     add_footer(s, 2)
 
-    # ---------------- 3. pipeline ----------------
+    # 3. Corrected split
     s = new_slide(prs)
-    add_title_bar(s, "خط لولهٔ روش (بازتولید)", 2)
-    steps = [
-        ("داده", "Adult و COMPAS\nتقسیم چینه‌ای روی برچسب و گروه"),
-        ("تقسیم ۴۰/۱۰/۲۵/۲۵", "روش اصلاح‌شده؛ خطای اولیه افشا شد"),
-        ("فرد NSGA-II", "بردار ژنی در d بعد، سپس decode() و ابرپارامترها"),
-        ("ارزیابی", "برازش، کالیبراسیون split CP، ارزیابی (f1, f2) روی val"),
-        ("جبههٔ پارتو", "برای هر seed؛ تعداد بسته به سلول ۳ تا ۱۰"),
-    ]
-    x = 12.75
-    bw, bh, gap = 2.32, 2.3, 0.16
-    for i, (t, d) in enumerate(steps):
-        x -= bw
-        c1, c2 = (PURPLE, DEEP) if i in (0, 4) else (INDIGO, BLUE)
-        add_grad_box(s, x, 1.5, bw, bh, c1, c2, angle=0)
-        add_text(s, x + 0.1, 1.62, bw - 0.2, 0.55,
-                 [dict(t=t, size=15, bold=True, color=WHITE, align=PP_ALIGN.CENTER)])
-        add_text(s, x + 0.1, 2.2, bw - 0.2, 1.5,
-                 [dict(t=d, size=11.5, color=PALE, align=PP_ALIGN.CENTER)])
-        if i < 4:
-            add_text(s, x - gap - 0.1, 2.4, 0.3, 0.5,
-                     [dict(t="‹", size=22, bold=True, color=ACCENT,
-                           align=PP_ALIGN.CENTER, ltr=True)])
-        x -= gap
-    add_text(s, 0.5, 4.15, 12.3, 0.5,
-             [dict(t="جزئیات کلیدی مقاله که پیاده شد", size=18, bold=True, color=PURPLE)])
-    add_text(s, 0.5, 4.7, 12.3, 2.2,
-             [dict(t="• توقف صبورانه: اگر ۱۰ نسل بهبود نباشد، الگوریتم تمام می‌شود", size=15),
-              dict(t="• قید «مجموعهٔ کامل»: مجموعه‌ای که همهٔ کلاس‌ها را بپوشاند نامعتبر است؛ با نامساوی f1 ≤ K − 0.001 اعمال شد که K تعداد کلاس‌هاست", size=15),
-              dict(t="• تنظیمات NSGA-II: ترکیب SBX با احتمال ۰٫۹ و eta برابر ۱۵؛ جهش چندجمله‌ای با eta برابر ۵؛ جمعیت ۲۰ و حداکثر ۱۵ نسل (به‌جای ۵۰ و ۲۰۰ — محدودیت منابع)", size=15),
-              dict(t="• سقف داده‌محور درخت: عمق و تعداد برگ‌های یک درخت نامحدود روی proper-train", size=15)])
+    add_title_bar(s, "پروتکل تقسیم داده — اصلاح‌شده", 2)
+    add_text(s, 0.55, 1.12, 12.2, 0.75,
+             [dict(t="نسبت نهایی: ۴۰٪ proper-train · ۱۰٪ calibration · ۲۵٪ validation · ۲۵٪ test",
+                   size=19, bold=True, color=PURPLE)])
+    data = [["بخش", "نسبت کل", "کاربرد"],
+            ["Proper-train", "40%", "برازش classifier"],
+            ["Calibration", "10%", "محاسبهٔ آستانهٔ conformal"],
+            ["Validation", "25%", "محاسبهٔ اهداف و جست‌وجوی NSGA-II"],
+            ["Test", "25%", "ارزیابی نهایی؛ دخالتی در انتخاب ندارد"]]
+    table(s, 0.55, 2.0, 7.7, 3.5, data, col_widths=[2.0, 1.5, 4.2], fs=13)
+    add_box(s, 8.55, 2.0, 4.2, 3.5, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 8.8, 2.2, 3.7, 3.05,
+             [dict(t="خطای نسخهٔ اولیه", size=17, bold=True, color=INDIGO),
+              dict(t="از ۷۵٪ باقی‌مانده، validation اشتباهاً ۲۵٪ گرفته می‌شد؛ یعنی ۱۸٫۷۵٪ کل.", size=14),
+              dict(t="تقسیم اصلاح‌شده: از همان ۷۵٪، یک‌سوم validation و دوسوم train+calibration؛ سپس train+cal با نسبت ۸۰/۲۰.", size=14, space_before=6),
+              dict(t="COMPAS seed=1: 2884 / 722 / 1804 / 1804", size=13, bold=True, color=ACCENT2, space_before=8, ltr=True)])
+    add_text(s, 0.6, 5.8, 12.1, 0.7,
+             [dict(t="تقسیم‌ها stratified روی زوج (label, sensitive group) هستند؛ نتایج split قدیمی کنار گذاشته شدند.",
+                   size=14, color=MUTED)])
     add_footer(s, 3)
 
-    # ---------------- 4. reproduction results ----------------
+    # 4. Scope and seed counts
     s = new_slide(prs)
-    add_title_bar(s, "بازتولید: اعتبار پوشش و جبهه‌ها", 3)
-    add_text(s, 0.5, 1.1, 5.9, 0.45,
-             [dict(t="جدول ۳ — پوشش تجربی روی آزمون، باید نزدیک به ۱−α باشد", size=15, bold=True, color=PURPLE)])
-    data = [["دیتاست / مدل", "α=0.05", "α=0.10", "α=0.20"],
-            ["Adult / logit", "0.952", "0.899", "0.800"],
-            ["COMPAS / logit", "0.947", "0.891", "0.795"],
-            ["COMPAS / tree (APS)", "0.954", "0.900", "0.797"]]
-    table(s, 0.5, 1.62, 5.9, 2.1, data, col_widths=[2.3, 1.2, 1.2, 1.2], fs=13)
-    add_text(s, 0.5, 3.85, 5.9, 1.05,
-             [dict(t="پوشش نزدیک مقدار اسمی است؛ نتایج محدود و توصیفی‌اند.",
-                   size=14, bold=True, color=GREEN),
-              dict(t="الگوی جبهه‌ها روی والیدیشن:", size=14, bold=True, color=PURPLE, space_before=8)])
-    data2 = [["جبهه", "f1", "f2"],
-             ["COMPAS / logit", "1.507 تا 1.534", "از نمودار"],
-             ["COMPAS / tree", "1.537 تا 1.605", "از نمودار"],
-             ["Adult / logit", "1.866 تا 1.878", "از نمودار"]]
-    table(s, 0.5, 5.0, 5.9, 1.7, data2, col_widths=[2.1, 2.1, 1.7], fs=12)
-    add_picture_fit(s, "compas_compare_fronts.png", 6.6, 1.15, 6.3, 4.1)
-    add_text(s, 6.6, 5.3, 6.3, 1.4,
-             [dict(t="جبهه‌های میانگین COMPAS با تقسیم اصلاح‌شده؛ شکل، مصالحه را نشان می‌دهد نه برتری قطعی را.",
-                   size=12.5, color=MUTED, align=PP_ALIGN.CENTER),
-              dict(t="تفسیر نهایی باید با سنجه‌های هر دو هدف و تعداد seedها همراه باشد.", size=13,
-                   bold=True, color=INDIGO, align=PP_ALIGN.CENTER, space_before=4)])
+    add_title_bar(s, "دامنهٔ اجرا و شمار seedها", 3)
+    add_text(s, 0.55, 1.12, 12.2, 0.65,
+             [dict(t="ماتریس اجراشده ۲×۳ است: {hinge, APS} × {logit, tree, GB}؛ RF اجرا نشده.",
+                   size=18, bold=True, color=PURPLE)])
+    data = [["دیتاست", "Classifier", "Hinge seeds", "APS seeds"],
+            ["COMPAS", "Logit", "10", "5"],
+            ["COMPAS", "Tree", "10", "5"],
+            ["COMPAS", "GB", "5", "5"],
+            ["Adult", "Logit", "10", "5"],
+            ["Adult", "Tree", "10", "5"],
+            ["Adult", "GB", "3", "3"]]
+    table(s, 0.8, 2.0, 7.3, 4.4, data, col_widths=[1.8, 2.0, 1.6, 1.6], fs=13)
+    add_box(s, 8.55, 2.0, 4.2, 4.4, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 8.8, 2.2, 3.7, 3.9,
+             [dict(t="دامنه و محدودیت", size=17, bold=True, color=INDIGO),
+              dict(t="• ماتریس کامل 2×3 روی Adult و COMPAS اجرا شد", size=14),
+              dict(t="• Diabetes/tree/hinge: 3 seed؛ سایر سلول‌های Diabetes اجرا نشدند", size=14),
+              dict(t="• Nursery و Random Forest اجرا نشدند", size=14),
+              dict(t="• اغلب اجراها pop=20, gen=15؛ دو اجرای COMPAS با cap=50/200 روی seed=1 زودتر متوقف شدند", size=14),
+              dict(t="• دامنه، بازتولید محدود است و نه بازتولید کامل مقاله", size=14, bold=True, color=ACCENT)])
     add_footer(s, 4)
 
-    # ---------------- 5. COMPAS fronts per classifier ----------------
+    # 5. Coverage and baseline pathology
     s = new_slide(prs)
-    add_title_bar(s, "جبهه‌های COMPAS به تفکیک مدل", 4)
-    add_picture_fit(s, "compas_logit_front.png", 0.4, 1.15, 6.2, 4.5)
-    add_picture_fit(s, "compas_tree_front.png", 6.7, 1.15, 6.2, 4.5)
-    add_text(s, 0.4, 5.75, 6.2, 1.1,
-             [dict(t="logit: جبههٔ میانگین بر اساس ۱۰ seed؛ داده با تقسیم اصلاح‌شده.",
-                   size=13, bold=True, color=INDIGO, align=PP_ALIGN.CENTER)])
-    add_text(s, 6.7, 5.75, 6.2, 1.1,
-             [dict(t="tree: جبهه با تقسیم اصلاح‌شده؛ از برتری قطعی نتیجه نمی‌گیریم.",
-                   size=13, bold=True, color=INDIGO, align=PP_ALIGN.CENTER)])
+    add_title_bar(s, "پوشش حاشیه‌ای در مجموعهٔ آزمون", 4)
+    data = [["مدل / داده / score", "Coverage test, α=0.10"],
+            ["COMPAS / logit / hinge", "0.891"],
+            ["COMPAS / tree / hinge", "0.895"],
+            ["Adult / logit / hinge", "0.899"],
+            ["Adult / tree / hinge", "0.901"]]
+    table(s, 0.55, 1.45, 6.1, 3.4, data, col_widths=[3.8, 2.3], fs=13)
+    add_box(s, 7.0, 1.45, 5.75, 3.4, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 7.25, 1.68, 5.25, 2.95,
+             [dict(t="احتیاط دربارهٔ COMPAS/tree baseline", size=17, bold=True, color=INDIGO),
+              dict(t="Standard baseline: پوشش test=0.9783 و اندازهٔ مجموعه=1.9401 از 2 کلاس.", size=15),
+              dict(t="تقریباً همهٔ کلاس‌ها پیش‌بینی می‌شوند؛ پوشش بالا به‌تنهایی کیفیت یا انصاف بهتر را ثابت نمی‌کند.", size=14, color=ACCENT, space_before=6)])
+    add_text(s, 0.6, 5.15, 12.1, 1.15,
+             [dict(t="Coverageهای بالا میانگین‌های نمونه‌ای‌اند؛ برای COMPAS، calibration در split مثال 722 مشاهده دارد. پوشش حاشیه‌ای را با برابری گروهی اشتباه نگیریم.",
+                   size=15, color=MUTED)])
     add_footer(s, 5)
 
-    # ---------------- 6. Adult front ----------------
+    # 6. Corrected HV table and charts
     s = new_slide(prs)
-    add_title_bar(s, "جبههٔ Adult با logit و ۱۰ seed", 5)
-    add_picture_fit(s, "adult_logit_front.png", 4.2, 1.15, 5.0, 4.3)
-    add_text(s, 9.4, 1.4, 3.5, 4.4,
-             [dict(t="چه می‌بینیم؟", size=17, bold=True, color=PURPLE),
-              dict(t="• جبهه در بازهٔ کوچکی از f1 کشیده شده: 1.866 تا 1.878", size=14),
-              dict(t="• میانگین f2 از 0.94٪ به 0.64٪ می‌رسد", size=14),
-              dict(t="• یعنی روی Adult هم می‌شود «برابری پوشش» را با افزایش ناچیز اندازهٔ مجموعه خرید", size=14),
-              dict(t="• ساختار ۳ کلاسه (۴۰/۳۶/۲۴ درصد) دلیل این جبههٔ جمع‌وجور است", size=14, color=MUTED)])
-    add_text(s, 0.5, 5.65, 3.4, 1.3,
-             [dict(t="۱۰ seed، والیدیشن، α=0.10", size=12.5, color=MUTED)])
+    add_title_bar(s, "Hypervolume روی validation — corrected split", 5)
+    data = [["داده", "Logit/H", "Logit/A", "Tree/H", "Tree/A", "GB/H", "GB/A"],
+            ["COMPAS", "0.8395\n(n=10)", "0.7108\n(n=5)", "0.9242\n(n=10)", "0.8012\n(n=5)", "0.9948\n(n=5)", "0.8196\n(n=5)"],
+            ["Adult", "0.6871\n(n=10)", "0.5902\n(n=5)", "0.9423\n(n=10)", "0.9259\n(n=5)", "0.6141\n(n=3)", "1.0026\n(n=3)"]]
+    table(s, 0.45, 1.2, 12.45, 2.0, data,
+          col_widths=[1.55, 1.82, 1.82, 1.82, 1.82, 1.82, 1.80], fs=12)
+    add_picture_fit(s, "hv_barplot_compas.png", 0.65, 3.45, 5.9, 2.7)
+    add_picture_fit(s, "hv_barplot_adult.png", 6.8, 3.45, 5.9, 2.7)
+    add_text(s, 0.55, 6.25, 12.2, 0.55,
+             [dict(t="H=hinge، A=APS؛ جدول کامل شامل SD: results_splitfix/hv_*_pop20_gen15.csv و گزارش.",
+                   size=11.5, color=MUTED, align=PP_ALIGN.CENTER, ltr=True)])
     add_footer(s, 6)
 
-    # ---------------- 7. baselines + significance ----------------
+    # 7. Corrected statistical tests
     s = new_slide(prs)
-    add_title_bar(s, "محدودیت‌ها و اصلاح تقسیم داده", 6)
-    add_text(s, 0.5, 1.15, 12.3, 0.55,
-             [dict(t="در بازبینی نهایی، تقسیم داده اصلاح شد؛ خروجی‌های پیشین با تقسیم نادرست بودند.", size=16, color=MUTED)])
-    data = [["موضوع", "گزارش درست"],
-            ["تقسیم اصلاح‌شده", "40% آموزش · 10% کالیبراسیون · 25% اعتبارسنجی · 25% آزمون"],
-            ["خروجی‌های results/", "قدیمی؛ برای نتیجه‌گیری استفاده نمی‌شوند"],
-            ["خروجی‌های results_splitfix/", "منبع اعداد این نسخه"],
-            ["استنباط آماری", "نتایج قبلی کنار گذاشته شد؛ بعضی سلول‌ها فقط 3 یا 5 seed دارند"],
-            ["دامنه", "داده‌های نویسندگان؛ بدون Diabetes، Nursery و Random Forest"]]
-    table(s, 0.5, 1.9, 12.3, 3.0, data, fs=13)
-    add_text(s, 0.5, 5.1, 12.3, 1.45,
-             [dict(t="این یک بازتولید آموزشیِ محدود است، نه بازتولید عددی کامل مقاله. نتایج توصیفی‌اند و نباید از آن‌ها برتری قطعی ادعا کرد.", size=17, bold=True, color=INDIGO)])
+    add_title_bar(s, "آزمون‌های آماری corrected-split", 6)
+    data = [["آزمون", "مقایسه", "n مشترک", "p-value"],
+            ["Wilcoxon", "COMPAS logit, tree, GB: hinge vs APS", "5 هرکدام", "0.0625 هرکدام"],
+            ["Wilcoxon", "Adult logit / tree / GB", "5 / 5 / 3", "0.0625 / 0.625 / 0.25"],
+            ["Friedman", "COMPAS hinge / APS", "5 / 5", "0.0743 / 0.0224"],
+            ["Friedman", "Adult hinge / APS", "3 / 3", "0.2636 / 0.0498"]]
+    table(s, 0.55, 1.35, 12.2, 3.1, data, col_widths=[1.7, 6.0, 2.0, 2.5], fs=12)
+    add_box(s, 0.7, 4.8, 11.9, 1.65, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.95, 5.0, 11.4, 1.2,
+             [dict(t="نکتهٔ تفسیر", size=16, bold=True, color=INDIGO),
+              dict(t="برای Wilcoxon دوطرفه با n=5، کمترین p دقیقِ قابل‌دستیابی 0.0625 است؛ پس این مقدار نشانهٔ کافی‌نبودن قدرت آزمون با پنج seed است، نه اثبات تفاوت. Friedman با n=3 و p=0.0498 شکننده است. همهٔ آزمون‌ها اکتشافی و بدون تعدیل چندگانه‌اند.", size=14)])
     add_footer(s, 7)
 
-    # ---------------- 8. case study ----------------
+    # 8. Adult GB APS validation-test tradeoff
     s = new_slide(prs)
-    add_title_bar(s, "مطالعهٔ موردی — جدول 8 مقاله", 7)
-    add_text(s, 0.5, 1.15, 12.3, 0.6,
-             [dict(t="میانگین پنج seed؛ در هر seed انتخاب فقط با validation و بودجهٔ CP استاندارد انجام شد:",
-                   size=17)])
-    data = [["گروه", "پوشش آزمون", "اندازهٔ مجموعه"],
-            ["مرد", "0.899", "1.709"],
-            ["زن", "0.909", "1.534"],
-            ["کل", "0.902", "1.651"]]
-    table(s, 0.6, 1.95, 5.6, 2.4, data, fs=14, highlight={(1, 1), (2, 1)})
-    add_text(s, 6.5, 1.95, 6.3, 2.6,
-             [dict(t="چه می‌بینیم؟", size=17, bold=True, color=PURPLE),
-              dict(t="• پوشش گروه‌ها نزدیک است (اختلاف حدود ۱ واحد درصد)", size=15),
-              dict(t="• اندازهٔ مجموعه‌ها متفاوت است: ۱٫۷۱ در برابر ۱٫۵۳", size=15),
-              dict(t="⟹ برابری پوشش به بهای نابرابری کارایی — دقیقاً پدیدهٔ مقاله", size=15,
-                   bold=True, color=ACCENT)])
-    add_text(s, 6.5, 4.6, 6.3, 1.6,
-             [dict(t="ابرپارامترهای راه‌حل برگزیده:", size=15, bold=True, color=PURPLE),
-              dict(t="بودجهٔ کارایی: CP استاندارد؛ انتخاب مستقل در هر seed",
-                   size=13, color=MUTED, ltr=True)])
-    add_text(s, 0.6, 4.75, 5.6, 1.6,
-             [dict(t="مقاله (جدول ۸): 0.903/0.907؛ اندازه 1.733/1.544.", size=13),
-              dict(t="حساسیت‌سنجی بدون قید بودجه: 0.903/0.908 و اندازه 1.739/1.561. پنج seed، نه ده.",
-                   size=13, color=MUTED)])
+    add_title_bar(s, "Adult / GB / APS: مصالحهٔ validation و test", 7)
+    data = [["شاخص", "Validation-selected APS/GB", "GB standard baseline"],
+            ["f1 test: set size", "1.6532 (SD 0.0107)", "1.4982 (SD 0.0193)"],
+            ["f2 test: coverage gap (%)", "0.4202 (SD 0.2153)", "2.1877 (SD 1.0486)"],
+            ["Coverage test", "0.9019 (SD 0.0015)", "0.8972 (SD 0.0060)"],
+            ["Seeds", "3", "3"]]
+    table(s, 0.55, 1.35, 12.2, 2.8, data, col_widths=[3.1, 4.6, 4.5], fs=12)
+    add_box(s, 0.65, 4.45, 12.0, 1.95, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.9, 4.62, 11.5, 1.5,
+             [dict(t="برداشت محتاطانه", size=16, bold=True, color=INDIGO),
+              dict(t="نقطهٔ کمترین f2 در هر seed فقط با validation انتخاب شد. روی test، شکاف 2.1877٪ به 0.4202٪ رسید، در برابر حدود 10.3٪ افزایش set size (1.4982→1.6532). اما f2 validation≈0.0029٪ و test≈0.4202٪؛ این هشدارِ خوش‌بینی/انتخاب روی validation است، نه اثبات قطعی overfit، و فقط سه seed داریم.", size=14)])
     add_footer(s, 8)
 
-    # ---------------- 9. improvements ----------------
+    # 9. Case study budget/no-budget
     s = new_slide(prs)
-    add_title_bar(s, "دو بهبود ما و آزمایش 2×4", 8)
-    add_box(s, 6.95, 1.25, 5.9, 2.65, fill=LIGHT, line=ACCENT, radius=0.08)
-    add_text(s, 7.1, 1.35, 5.6, 2.45,
-             [dict(t="۱) نمرهٔ APS به‌جای hinge", size=17, bold=True, color=INDIGO),
-              dict(t="نمرهٔ تطبیقی: جمع احتمالات مرتب‌شده تا برچسب k، به‌همراه نویز تصادفی U", size=14),
-              dict(t="• مقاله خودش به APS به‌عنوان کار آینده اشاره می‌کند", size=13),
-              dict(t="• نسخهٔ تصادفی الزامی است: بدون نویز در COMPAS دوکلاسه اشباع می‌شود", size=13),
-              dict(t="• پرچم score در کل خط لوله: مسئله، اجرا، فایل‌ها، تحلیل، شکل", size=13)])
-    add_box(s, 0.55, 1.25, 5.9, 2.65, fill=LIGHT, line=ACCENT, radius=0.08)
-    add_text(s, 0.7, 1.35, 5.6, 2.45,
-             [dict(t="۲) تقویت گرادیان یا HistGradientBoosting", size=17, bold=True, color=INDIGO),
-              dict(t="مدل چهارم با فضای ژنی ۶تایی:", size=14),
-              dict(t="learning_rate · max_iter · max_leaf_nodes · max_depth · min_samples_leaf · l2_regularization",
-                   size=12, ltr=True),
-              dict(t="• قوی‌ترین خانوادهٔ مدل‌ها روی داده‌های جدولی", size=13, space_before=4),
-              dict(t="• در اجرا، خطوط پایه، تحلیل و نمودارها ثبت شد", size=13)])
-    add_text(s, 0.55, 4.15, 12.3, 1.1,
-             [dict(t="آزمایش کامل 2×4: نمره‌های hinge و APS در برابر مدل‌های logit و tree و gb — جمعاً ۷۴ اجرای NSGA-II با seedهای هم‌شمار",
-                   size=17, bold=True, color=ACCENT),
-              dict(t="معیار مقایسه: Hypervolume جبهه‌ها (بزرگ‌تر بهتر) به‌همراه ویلکاکسون زوجی و فریدمن بین مدل‌ها",
-                   size=15)])
+    add_title_bar(s, "مطالعهٔ موردی Adult/tree — انتخاب با validation", 8)
+    add_text(s, 0.55, 1.08, 12.2, 0.65,
+             [dict(t="در هر seed کمترین f2 روی validation انتخاب شد؛ حالت standard علاوه‌برآن f1≤baseline استاندارد همان seed داشت.",
+                   size=15, bold=True, color=PURPLE)])
+    data = [["گروه", "Standard budget: cov / size", "بدون بودجه: cov / size", "مقاله: cov / size"],
+            ["Male", "0.899 / 1.709", "0.903 / 1.739", "0.903 / 1.733"],
+            ["Female", "0.909 / 1.534", "0.908 / 1.561", "0.907 / 1.544"],
+            ["Overall", "0.902 / 1.651", "0.905 / 1.681", "0.904 / 1.670"]]
+    table(s, 0.55, 2.0, 12.2, 2.5, data, col_widths=[2.0, 3.45, 3.35, 3.4], fs=12)
+    add_box(s, 0.65, 4.85, 12.0, 1.5, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.9, 5.02, 11.5, 1.1,
+             [dict(t="معنای budget", size=16, bold=True, color=INDIGO),
+              dict(t="در حالت بدون بودجه، انتخاب فقط بر کمینه‌سازی شکاف پوشش تکیه دارد. در حالت standard، اندازهٔ مجموعه روی validation از baseline استاندارد فراتر نمی‌رود. نتایج test میانگین پنج seed هستند.", size=14)])
     add_footer(s, 9)
 
-    # ---------------- 10. HV table ----------------
+    # 10. Model and score distinctions
     s = new_slide(prs)
-    add_title_bar(s, "نتیجهٔ اصلی: جدول Hypervolume 2×4", 9)
-    data = [["دیتاست", "logit hinge", "logit APS", "tree hinge", "tree APS", "gb hinge", "gb APS"],
-            ["COMPAS", "0.840", "0.711", "0.924", "0.801", "0.995", "0.820"],
-            ["Adult", "0.687", "0.590", "0.942", "0.926", "0.614", "1.003*"],
-            ["شمار seed", "10/10", "5/5", "10/10", "5/5", "5/3", "5/3"]]
-    table(s, 0.5, 1.3, 12.3, 2.35, data, fs=15, highlight={(1, 5), (2, 6)})
-    add_text(s, 0.5, 3.85, 12.3, 2.7,
-             [dict(t="نتایج تقسیم اصلاح‌شده؛ اعداد میانگین HV روی seedهای موجود.",
-                   size=12.5, color=MUTED),
-              dict(t="۱. COMPAS: میانگین gb/hinge=0.995؛ نتیجه توصیفی با پنج seed.", size=16, bold=True),
-              dict(t="۲. Adult: tree/hinge=0.942 و gb/APS=1.003؛ هر دو برندهٔ متفاوت بسته به score هستند.", size=16, bold=True),
-              dict(t="۳. تعداد seedها نامتوازن و کم است؛ آزمون‌های آماریِ مبتنی بر تقسیم قدیمی کنار گذاشته شدند.", size=16),
-              dict(t="۴. تقسیم قدیمی خروجی داشت؛ گزارش نهایی از ۴۰/۱۰/۲۵/۲۵ استفاده می‌کند.", size=16, bold=True, color=GREEN)])
+    add_title_bar(s, "گسترش‌های روش‌شناختی: APS و Gradient Boosting", 9)
+    add_box(s, 6.9, 1.35, 5.85, 4.9, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 7.15, 1.55, 5.35, 4.5,
+             [dict(t="APS تصادفی", size=18, bold=True, color=INDIGO),
+              dict(t="• امتیاز انطباقیِ تجمعی برای ساخت مجموعه‌های پیش‌بینی", size=14),
+              dict(t="• نسخهٔ randomized APS در پیاده‌سازی استفاده شده است", size=14),
+              dict(t="• گسترش روش با مقایسهٔ APS و hinge انجام شده است", size=14),
+              dict(t="• اعداد HV در کنار اندازهٔ مجموعه و شکاف پوشش تفسیر می‌شوند", size=14, bold=True, color=ACCENT)])
+    add_box(s, 0.55, 1.35, 5.85, 4.9, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.8, 1.55, 5.35, 4.5,
+             [dict(t="Gradient Boosting", size=18, bold=True, color=INDIGO),
+              dict(t="• HistGradientBoostingClassifier با فضای ژنی ۶تایی", size=14),
+              dict(t="• classifier افزوده‌شده به چارچوب آزمایش", size=14),
+              dict(t="• خروجی‌ها در همان اهداف f1 و f2 ارزیابی شدند", size=14),
+              dict(t="• تعداد seed: ۵ روی COMPAS، ۳ روی Adult", size=14, bold=True, color=ACCENT)])
     add_footer(s, 10)
 
-    # ---------------- 11. HV plots ----------------
+    # 11. Baselines interpretation
     s = new_slide(prs)
-    add_title_bar(s, "شکل‌های HV", 10)
-    add_picture_fit(s, "hv_barplot_compas.png", 0.4, 1.3, 6.2, 4.1)
-    add_picture_fit(s, "hv_barplot_adult.png", 6.7, 1.3, 6.2, 4.1)
-    add_text(s, 0.4, 5.55, 6.2, 1.1,
-             [dict(t="COMPAS: gb/hinge میانگین 0.995؛ توصیفی با ۵ seed.", size=14, bold=True, color=INDIGO, align=PP_ALIGN.CENTER)])
-    add_text(s, 6.7, 5.55, 6.2, 1.1,
-             [dict(t="Adult: tree/hinge=0.942؛ gb/APS=1.003.", size=14, bold=True, color=INDIGO, align=PP_ALIGN.CENTER)])
+    add_title_bar(s, "نتایج خط پایه و مقایسهٔ روش‌ها", 10)
+    data = [["تنظیم آزمایش", "پوشش آزمون", "میانگین اندازهٔ مجموعه", "شکاف پوشش (%)", "تعداد seed"],
+            ["COMPAS · Tree · Standard CP", "0.9783", "1.9401 / 2", "0.3377", "5"],
+            ["Adult · GB · Standard CP", "0.8972", "1.4982", "2.1877", "3"],
+            ["Adult · GB · APS منتخب با validation", "0.9019", "1.6532", "0.4202", "3"]]
+    table(s, 0.55, 1.55, 12.2, 3.55, data, col_widths=[3.5, 1.7, 2.6, 2.0, 1.6], fs=12)
+    add_box(s, 0.7, 5.35, 11.9, 1.05, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.95, 5.47, 11.4, 0.8,
+             [dict(t="COMPAS/Tree در این خط پایه مجموعه‌ای نزدیک به مجموعهٔ کامل دوکلاسه تولید می‌کند. در Adult/GB، APS منتخب با validation با افزایش اندازهٔ مجموعه همراه است؛ نمونهٔ سه‌seedی و توصیفی.", size=14, color=INK)])
     add_footer(s, 11)
 
-    # ---------------- 12. answers ----------------
+    # 12. Supplementary corrected-split experiments
     s = new_slide(prs)
-    add_title_bar(s, "پاسخ به پرسش‌های پژوهش", 11)
-    cards = [
-        ("APS بهتر است؟",
-         "با دادهٔ اصلاح‌شده هنوز برتری آماری APS/hinge ادعا نمی‌کنیم.\nنتیجه‌ها توصیفی‌اند و به تعداد seed محدودند.\n⟹ دربارهٔ تعمیم نتیجه محتاط باشیم.",
-         INDIGO),
-        ("GB برنده است؟",
-         "COMPAS و Adult نتایج وابسته به dataset/score دارند.\nGB/hinge روی COMPAS بالاترین میانگین را دارد؛ GB/APS در Adult بالاترین است.\n⟹ شواهد توصیفی، نه قطعی.",
-         ACCENT),
-        ("بازتولید موفق بود؟",
-         "خط لوله پیاده‌سازی شد؛ دامنهٔ اجرا محدود بود.\nخطای تقسیم اصلاح و نتایج قبلی کنار گذاشته شد.\nاین بازتولید محدود است، نه کامل.",
-         GREEN),
-    ]
-    x = 9.05
-    for title, body, colr in cards:
-        add_box(s, x, 1.5, 4.0, 4.6, fill=LIGHT, line=colr, radius=0.07)
-        add_text(s, x + 0.25, 1.7, 3.5, 0.6,
-                 [dict(t=title, size=19, bold=True, color=colr, align=PP_ALIGN.CENTER)])
-        add_text(s, x + 0.25, 2.45, 3.5, 3.5,
-                 [dict(t=body, size=14.5, color=INK)])
-        x -= 4.3
-    add_text(s, 0.5, 6.3, 12.3, 0.6,
-             [dict(t="جمع‌بندی: ارزش چارچوب مقاله در «طیف مصالحه» است؛ هر دو افزودهٔ ما این طیف را از دو زاویهٔ جدید بررسی کردند؛ نتیجه‌ها توصیفی‌اند.",
-                   size=15.5, bold=True, color=PURPLE, align=PP_ALIGN.CENTER)])
+    add_title_bar(s, "آزمایش‌های تکمیلی", 11)
+    data = [["آزمایش", "دامنه / تعداد اجرا", "نتیجهٔ اصلی"],
+            ["Diabetes · Tree · Hinge", "3 seeds · pop=20 · gen=15", "Test: coverage 0.9041 (SD 0.0063); set size 2.0980 (SD 0.0253); f2 1.1730% (SD 0.2924)"],
+            ["COMPAS · Tree", "Seed 1 · pop=50 · cap=200 · stopped at gen 15", "Validation HV, shared bounds: 1.0619 → 1.0942 vs. pop=20/gen=15"],
+            ["COMPAS · Logit", "Seed 1 · pop=50 · cap=200 · stopped at gen 25", "Validation HV, shared bounds: 0.5675 → 0.6217 vs. pop=20/gen=15"]]
+    table(s, 0.55, 1.45, 12.2, 3.8, data, col_widths=[2.5, 3.6, 6.1], fs=12)
+    add_box(s, 0.7, 5.6, 11.9, 0.9, fill=LIGHT, line=ACCENT, radius=0.08)
+    add_text(s, 0.95, 5.7, 11.4, 0.7,
+             [dict(t="نتایج Diabetes و COMPAS با بودجهٔ بالاتر تک‌سلولی/تک‌seedی یا سه‌seedی‌اند؛ به‌عنوان شواهد توصیفی تفسیر شوند.", size=14, color=INK)])
     add_footer(s, 12)
 
-    # ---------------- 13. limitations ----------------
+    # 13. Statistical and general limitations
     s = new_slide(prs)
-    add_title_bar(s, "محدودیت‌ها و کارهای آینده", 12)
-    add_text(s, 0.5, 1.2, 6.0, 0.5,
-             [dict(t="محدودیت‌ها (صادقانه)", size=19, bold=True, color=PURPLE)])
-    add_text(s, 0.5, 1.85, 6.0, 4.5,
-             [dict(t="• بودجهٔ تکاملی: جمعیت ۲۰ و ۱۵ نسل (مقاله: ۵۰ و ۲۰۰)", size=15),
-              dict(t="• شمار seedها: ۱۰ برای hinge در logit و tree؛ ۳ تا ۵ برای APS و gb", size=15),
-              dict(t="• آزمون‌های معناداری مبتنی بر تقسیم قدیمی کنار گذاشته شدند؛ برخی سلول‌ها ۳ یا ۵ seed دارند", size=15),
-              dict(t="• اجرا نشده: Diabetes و Nursery و RF", size=15),
-              dict(t="• جزئیات پیاده‌سازی: pymoo به‌جای NSGA-II اختصاصی؛ کدگذاری لگاریتمی بعضی ژن‌ها", size=15),
-              dict(t="• نتایج قبلی results/ با تقسیم نادرست ساخته شدند؛ results_splitfix منبع اعداد اصلاح‌شده است", size=15)])
-    add_text(s, 6.9, 1.2, 6.0, 0.5,
-             [dict(t="قدم بعدی", size=19, bold=True, color=GREEN)])
-    add_text(s, 6.9, 1.85, 6.0, 4.5,
-             [dict(t="• اجرای کامل با جمعیت ۵۰ و ۲۰۰ نسل روی همهٔ دیتاست‌های مقاله", size=15),
-              dict(t="• فعال‌کردن RF (کد آماده است)", size=15),
-              dict(t="• نمره‌های دیگر مثل RAPS و معیارهای انصاف دیگر (مثلاً برابر بودن اندازه)", size=15),
-              dict(t="• ارزیابی روی داده‌های واقعی بیرون از این سه دیتاست", size=15),
-              dict(t="• تبدیل گزارش به فرمت مقاله کنفرانسی (گام ۴ و ۵ راهنمای درس)", size=15)])
+    add_title_bar(s, "محدودیت‌های مطالعه", 12)
+    add_text(s, 0.6, 1.3, 5.9, 4.9,
+             [dict(t="دامنهٔ داده و مدل", size=19, bold=True, color=INDIGO),
+              dict(t="• ماتریس کامل 2×3 فقط برای Adult و COMPAS", size=16),
+              dict(t="• Diabetes فقط tree/hinge و 3 seed؛ Nursery و RF اجرا نشدند", size=16),
+              dict(t="• داده‌های پاک‌سازی‌شده از مخزن نویسندگان استفاده شدند", size=16),
+              dict(t="• دو اجرای COMPAS با تنظیمات درخواستی مقاله، تک‌seedی و زودمتوقف‌شده‌اند", size=16)])
+    add_text(s, 6.85, 1.3, 5.9, 4.9,
+             [dict(t="اعتبار آماری و تعمیم‌پذیری", size=19, bold=True, color=INDIGO),
+              dict(t="• تعداد seedها در سلول‌ها بین 1 و 10 است", size=16),
+              dict(t="• آزمون‌های آماری اکتشافی و بدون تعدیل چندگانه‌اند", size=16),
+              dict(t="• پوشش گزارش‌شده حاشیه‌ای است و برابری گروهی را تضمین نمی‌کند", size=16),
+              dict(t="• نتایج افزوده‌شده توصیفی‌اند، نه شواهد تأییدی", size=16)])
     add_footer(s, 13)
 
-    # ---------------- 14. thanks ----------------
+    # 13. Closing summary
+    s = new_slide(prs)
+    add_title_bar(s, "جمع‌بندی نتایج", 13)
+    for i, (head, body, yy) in enumerate([
+        ("۱. روش", "NSGA-II یک جبهه از مصالحهٔ اندازهٔ مجموعه و شکاف پوشش می‌سازد.", 1.45),
+        ("۲. اصلاح", "نسبت درست ۴۰/۱۰/۲۵/۲۵ است؛ نتایج split قبلی وارد نتیجه‌گیری نشده‌اند.", 2.85),
+        ("۳. تفسیر", "نتایج به دامنهٔ آزمایش و تعداد seed وابسته‌اند؛ آزمایش‌های تکمیلی نیز شواهد توصیفی‌اند.", 4.25),
+    ]):
+        add_box(s, 0.8, yy, 11.75, 1.05, fill=LIGHT, line=ACCENT, radius=0.08)
+        add_text(s, 1.05, yy + 0.12, 11.25, 0.82,
+                 [dict(t=head, size=16, bold=True, color=INDIGO),
+                  dict(t=body, size=15)])
+    add_footer(s, 14)
+
+    # 15. Pareto fronts — visual comparison across classifier families
+    s = new_slide(prs)
+    add_title_bar(s, "جبهه‌های پارتو در دو دیتاست", 14)
+    add_text(s, 0.55, 1.08, 12.1, 0.5,
+             [dict(t="هر نقطه یک پیکربندی است؛ مصالحهٔ اندازهٔ مجموعه و شکاف پوشش روی validation.", size=15, color=MUTED)])
+    add_picture_fit(s, "compas_compare_fronts.png", 0.55, 1.75, 6.1, 4.5)
+    add_picture_fit(s, "adult_compare_fronts.png", 6.8, 1.75, 6.0, 4.5)
+    add_text(s, 0.6, 6.35, 6.0, 0.35, [dict(t="COMPAS", size=13, bold=True, color=INDIGO, align=PP_ALIGN.CENTER, ltr=True)])
+    add_text(s, 6.8, 6.35, 6.0, 0.35, [dict(t="Adult", size=13, bold=True, color=INDIGO, align=PP_ALIGN.CENTER, ltr=True)])
+    add_footer(s, 15)
+
+    # 16. References — complete bibliographic details and stable links
+    s = new_slide(prs)
+    add_title_bar(s, "منابع", 15)
+    refs = [
+        ("[1] García-Galindo, A., López-De-Castro, M., & Armañanzas, R. (2025). Fair prediction sets through multi-objective hyperparameter optimization. Machine Learning, 114, Article 27. https://doi.org/10.1007/s10994-024-06721-w", 1.35),
+        ("[2] Romano, Y., Sesia, M., & Candès, E. J. (2020). Classification with valid and adaptive coverage. Advances in Neural Information Processing Systems, 33.", 2.55),
+        ("[3] Vovk, V., Gammerman, A., & Shafer, G. (2005). Algorithmic Learning in a Random World. Springer. https://doi.org/10.1007/b106715", 3.55),
+        ("[4] Deb, K., Pratap, A., Agarwal, S., & Meyarivan, T. (2002). A fast and elitist multiobjective genetic algorithm: NSGA-II. IEEE Transactions on Evolutionary Computation, 6(2), 182–197. https://doi.org/10.1109/4235.996017", 4.55),
+        ("Code and corrected-split outputs: https://github.com/KimiaBahari/fair-conformal", 5.75),
+    ]
+    for text, yy in refs:
+        add_box(s, 0.65, yy, 12.0, 0.88 if yy < 5.5 else 0.72, fill=LIGHT, line=ACCENT, radius=0.06)
+        add_text(s, 0.9, yy + 0.08, 11.5, 0.72,
+                 [dict(t=text, size=12 if yy < 5.5 else 13, color=INK, ltr=True, align=PP_ALIGN.LEFT)])
+    add_footer(s, 16)
+
+    # 17. Closing
     s = new_slide(prs)
     add_grad_box(s, 0, 0, 13.333, 7.5, DEEP, INDIGO, angle=0)
     add_grad_box(s, 0, 4.0, 13.333, 0.06, ACCENT, ACCENT2, angle=0)
-    add_text(s, 1.5, 2.3, 10.3, 1.2,
+    add_text(s, 1.5, 2.15, 10.3, 1.2,
              [dict(t="ممنون از توجه شما", size=40, bold=True, color=WHITE, align=PP_ALIGN.CENTER)])
     add_text(s, 1.5, 4.3, 10.3, 1.8,
-             [dict(t="کد و بازتولید: github.com/KimiaBahari/fair-conformal", size=16,
+             [dict(t="کد و نتایج اصلاح‌شده: github.com/KimiaBahari/fair-conformal", size=15,
                    color=WHITE, align=PP_ALIGN.CENTER),
-              dict(t="همهٔ جدول‌ها: results_splitfix/summary_final.txt", size=14,
-                   color=PALE2, align=PP_ALIGN.CENTER, space_before=6)])
+              dict(t="نتایج: results_splitfix/summary_final.txt · baseline_summary.csv", size=13,
+                   color=PALE2, align=PP_ALIGN.CENTER, space_before=6, ltr=True)])
 
     prs.save(str(OUT))
     print("[saved]", OUT)

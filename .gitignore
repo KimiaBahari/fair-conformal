@@ -1,22 +1,30 @@
+# Python environments and caches
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
 .ipynb_checkpoints/
-data/
-results/
-*.pkl
-results_splitfix/*
-!results_splitfix/summary_final.txt
-!results_splitfix/hv_compas_pop20_gen15.csv
-!results_splitfix/hv_adult_pop20_gen15.csv
-!results_splitfix/stats_compas.txt
-!results_splitfix/stats_adult.txt
-!results_splitfix/case_study_adult_tree.txt
-!results_splitfix/adult_gb_aps_front_test.txt
-!results_splitfix/baselines/
-!results_splitfix/baselines/*.csv
-!results_splitfix/baseline_missing_runs.txt
-!results_splitfix/baseline_summary.csv
 .vscode/
-results_old_split_bug/
 
+# Local/cleaned data are not committed; use the packaged inputs or data loader
+/data/
+
+# Legacy results from the incorrect split must remain local and separate
+/results/
+/results_old_split_bug/
+
+# Corrected-split shareable summaries: keep text/CSV and their baseline CSVs,
+# but never commit run pickles or generated cache files.
+/results_splitfix/*
+!/results_splitfix/*.txt
+!/results_splitfix/*.csv
+!/results_splitfix/baselines/
+/results_splitfix/baselines/*
+!/results_splitfix/baselines/*.csv
+
+# Local personal notes / OS metadata
+.DS_Store
+Thumbs.db
+PACKAGE_NOTES.txt
+**/PACKAGE_NOTES.txt

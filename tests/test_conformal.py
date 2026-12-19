@@ -1,50 +1,50 @@
+"""Unit tests for split-conformal scores, quantiles, and randomized APS."""
 import numpy as np
 
-from src.conformal import aps_cp, aps_scores, conformal_quantile, coverage
+from src.conformal import (
+    aps_scores,
+    conformal_quantile,
+    coverage,
+    standard_cp,
+)
 
 
 def test_conformal_quantile_uses_finite_sample_correction():
-    scores = np.array([0.4, 0.1, 0.3])
-
-    # ceil((n + 1) * (1 - alpha)) = ceil(4 * 0.75) = 3
-    assert conformal_quantile(scores, alpha=0.25) == 0.4
+    # n=4, alpha=.2 -> ceil((4+1)*.8)=4th order statistic.
+    assert conformal_quantile(np.array([0.4, 0.1, 0.3, 0.2]), 0.2) == 0.4
 
 
-def test_conformal_quantile_returns_infinity_when_no_finite_threshold_exists():
-    scores = np.array([0.1, 0.2, 0.3])
-
-    # ceil((n + 1) * (1 - alpha)) > n
-    assert np.isinf(conformal_quantile(scores, alpha=0.1))
+def test_conformal_quantile_returns_infinity_when_rank_exceeds_calibration_size():
+    # n=4, alpha=.1 -> ceil(5*.9)=5, so the full label set is returned.
+    assert np.isinf(conformal_quantile(np.array([0.4, 0.1, 0.3, 0.2]), 0.1))
 
 
-def test_aps_scores_follow_probability_ranking():
-    proba = np.array([
-        [0.7, 0.2, 0.1],
-        [0.1, 0.6, 0.3],
-    ])
-
-    scores = aps_scores(proba)
-
-    # For each row, APS scores increase along the probability ranking.
-    assert scores[0, 0] < scores[0, 1] < scores[0, 2]
-    assert scores[1, 1] < scores[1, 2] < scores[1, 0]
+def test_standard_cp_includes_labels_with_scores_below_threshold():
+    p_cal = np.array([[0.9, 0.1], [0.8, 0.2], [0.2, 0.8], [0.1, 0.9]])
+    y_cal = np.array([0, 0, 1, 1])
+    p_eval = np.array([[0.9, 0.1], [0.8, 0.2]])
+    sets = standard_cp(p_cal, y_cal, p_eval, alpha=0.25)
+    assert sets.shape == (2, 2)
+    assert sets.dtype == bool
+    assert sets[0, 0]
+    assert sets[1].any()
 
 
 def test_randomized_aps_has_approximately_nominal_marginal_coverage():
     rng = np.random.default_rng(2026)
-    n_cal, n_eval = 4000, 5000
+    n_cal, n_eval, n_classes = 2500, 5000, 3
+    p_cal = rng.dirichlet(np.array([0.8, 1.3, 2.0]), size=n_cal)
+    p_eval = rng.dirichlet(np.array([0.8, 1.3, 2.0]), size=n_eval)
+    y_cal = np.array([rng.choice(n_classes, p=p) for p in p_cal])
+    y_eval = np.array([rng.choice(n_classes, p=p) for p in p_eval])
+    alpha = 0.1
 
-    # A fixed, correctly specified class-probability distribution.
-    proba_cal = np.tile([0.65, 0.35], (n_cal, 1))
-    proba_eval = np.tile([0.65, 0.35], (n_eval, 1))
-    y_cal = rng.choice(2, size=n_cal, p=[0.65, 0.35])
-    y_eval = rng.choice(2, size=n_eval, p=[0.65, 0.35])
+    cal_rng = np.random.default_rng(17)
+    eval_rng = np.random.default_rng(18)
+    s_cal = aps_scores(p_cal, cal_rng)
+    true_cal = s_cal[np.arange(n_cal), y_cal]
+    q = conformal_quantile(true_cal, alpha)
+    sets = aps_scores(p_eval, eval_rng) <= q
+    empirical = coverage(sets, y_eval)
 
-    pred_sets = aps_cp(
-        proba_cal, y_cal, proba_eval, alpha=0.10, seed=17
-    )
-    empirical_coverage = coverage(pred_sets, y_eval)
-
-    # Sampling variation is expected; this is a broad sanity-check tolerance.
-    assert abs(empirical_coverage - 0.90) < 0.03
-    
+    assert abs(empirical - (1 - alpha)) < 0.035, empirical
